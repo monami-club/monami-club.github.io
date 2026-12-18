@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mon'Ami Club</title>
+<meta name="description" content="Der Mon'Ami Club: Punkte sammeln, Prämien holen, Karte ansehen. Mon'Ami Hookah · Lounge · Bar, Gütersloh.">
+<meta name="theme-color" content="#050505">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mon'Ami">
+<meta property="og:title" content="Mon'Ami Club">
+<meta property="og:description" content="Punkte sammeln, Prämien holen – Mon'Ami Gütersloh.">
+<meta property="og:image" content="assets/img/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/img/icon-192.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/bebas-neue-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/app.css?v=5">
+</head>
+<body>
+<div class="smoke"></div>
+<main class="app" id="app"><div class="shimmer" style="height:200px;margin-top:60px"></div></main>
+<nav class="nav hide" id="nav"><div class="nav-in"></div></nav>
+<script src="assets/vendor/qrcode.js"></script>
+<script src="assets/vendor/confetti.js"></script>
+<script>window.confettiLib = window.confetti;</script>
+<script src="assets/core.js?v=5"></script>
+<script src="assets/member.js?v=5"></script>
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
