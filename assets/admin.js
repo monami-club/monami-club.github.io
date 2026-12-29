@@ -208,6 +208,7 @@
     const k = (v, l) => `<div class="kpi"><div class="v">${(+v).toLocaleString('de-DE')}</div><div class="l">${l}</div></div>`;
     $('#db').innerHTML = `<p class="mut" style="margin:0 0 14px">Hi ${esc(S.name)} – so läuft der Club.</p>
       <div class="grid2 stagger">${k(s.members, 'Mitglieder')}${k(s.members_7d, 'Neu (7 Tage)')}${k(s.visits_7d, 'Besuche (7 Tage)')}${k(s.active_30d, 'Aktive Gäste (30 T.)')}${k(s.stories_30d, 'Storys (30 T.)')}${k(s.redeemed_30d, 'Prämien eingelöst (30 T.)')}${k(s.points_out_30d, 'Punkte vergeben (30 T.)')}${k(s.marketing_ok, 'Newsletter-Opt-ins')}</div>
+      <button class="lcard" id="lot"><div class="lcard-b" aria-hidden="true">${[7, 12, 21].map(n => MA.lotto.ball(n)).join('')}</div><div class="title">Mon'Ami Lotto</div><div class="small mut">Ziehung starten, Gewinner, Gewinne einstellen ›</div></button>
       <div class="section-t"><h3>Besuche · 14 Tage</h3></div>
       <div class="card"><div class="bars">${s.visits_by_day.map(d => `<div title="${d.n}"><span class="small" style="color:var(--text)">${d.n || ''}</span><i style="height:${d.n / max * 100}%"></i><span>${new Date(d.d).toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span></div>`).join('')}</div></div>
       ${S.pending ? `<button class="card row" style="width:100%;margin-top:14px;border-color:#4a3c22;text-align:left" data-go="/anfragen"><span style="font-size:22px">📥</span><span class="grow"><b>${S.pending} offene Anfragen</b><span class="small mut"> – jetzt prüfen</span></span><span class="gold">›</span></button>` : ''}
@@ -219,6 +220,7 @@
       <div class="card stack"><p class="small mut" style="margin:0">QR-Code für Tische, Theke & Instagram – führt direkt zur Anmeldung.</p>
         <div class="qr" style="width:180px">${MA.qrSVG(new URL('./', location.href).href)}</div>
         <div class="row"><button class="btn sec sm grow" id="dl">QR als Bild laden</button><button class="btn sec sm grow" id="cp">Link kopieren</button></div></div>`;
+    $('#lot').onclick = () => { S.contentTab = 'lotto'; go('/verwalten'); };
     $('#dl').onclick = downloadQR; $('#cp').onclick = () => navigator.clipboard.writeText(new URL('./', location.href).href).then(() => toast('Link kopiert ✅', 'ok'));
   }
   function downloadQR() {
@@ -293,10 +295,11 @@
 
   async function manage() {
     app.innerHTML = head('Verwalten') + `<div class="view"><div class="chips" id="tabs" style="margin-bottom:14px">
-      ${[['rewards', '🎁 Prämien'], ['point_rules', '⭐ Punkte'], ['events', '🎉 Events'], ['menu_categories', '🍸 Karte'], ['settings', '⚙️ Infos'], ['team', '👤 Team']].map(([k, l]) => `<button class="chip ${S.contentTab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div><div id="mg"><div class="shimmer" style="height:240px"></div></div></div>`;
+      ${[['lotto', '🎱 Lotto'], ['rewards', '🎁 Prämien'], ['point_rules', '⭐ Punkte'], ['events', '🎉 Events'], ['menu_categories', '🍸 Karte'], ['settings', '⚙️ Infos'], ['team', '👤 Team']].map(([k, l]) => `<button class="chip ${S.contentTab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div><div id="mg"><div class="shimmer" style="height:240px"></div></div></div>`;
     $$('#tabs .chip').forEach(b => b.onclick = () => { S.contentTab = b.dataset.t; manage(); });
     S.content = await call('a_content');
     const tab = S.contentTab, el = $('#mg');
+    if (tab === 'lotto') return MA.lotto.adminView(el, call);
     if (tab === 'settings') return settingsView(el);
     if (tab === 'team') return teamView(el);
     const spec = SPEC[tab], rows = S.content[{ rewards: 'rewards', point_rules: 'rules', events: 'events', menu_categories: 'categories' }[tab]];

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mon'Ami Lotto · Live-Ziehung</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#050505">
+<link rel="icon" href="assets/img/icon-192.png">
+<link rel="stylesheet" href="assets/app.css?v=6">
+<style>
+html,body{height:100%;overflow:hidden}
+.tv{height:100dvh;display:grid;grid-template-columns:1fr minmax(300px,30vw);grid-template-rows:1fr auto;background:radial-gradient(60% 70% at 36% 42%,#3f2d12 0,#0c0906 68%,#050505 100%)}
+.tv canvas{width:100%;height:100%;display:block;min-height:0;min-width:0}
+.side{padding:4vh 3vw 2vh 0;display:flex;flex-direction:column;justify-content:center;gap:2.4vh;text-align:center;min-height:0}
+.side .logo{height:9vh;margin:0 auto}
+.jv{font:400 min(17vh,9vw)/.9 Bebas,Inter;color:var(--gold)}
+.cdv{font:400 min(7vh,4vw)/1.1 Bebas,Inter;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.big{font-size:min(2.6vh,1.7vw)}
+.join{display:flex;align-items:center;justify-content:center;gap:1.2vw;text-align:left}
+.join .qr{width:15vh;padding:1.2vh;border-radius:1.6vh;margin:0}
+.foot{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:1.4vw;padding:0 3vw 4vh;min-height:17vh}
+.foot .lb{width:12vh;height:12vh}.foot .lb b{font-size:5vh}
+.foot .lb.idle{width:9vh;height:9vh}.foot .lb.idle b{font-size:3.6vh}
+.ctl{position:fixed;left:14px;top:14px;display:flex;gap:8px;z-index:5;transition:opacity .5s}.ctl.quiet{opacity:0}
+.probe{color:#16110a;background:var(--warn);padding:4px 12px;border-radius:99px;font-weight:800;font-size:13px;align-self:center}
+@media (orientation:portrait){.tv{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto}.side{padding:0 20px;gap:1.2vh}.side .logo{height:7vh}.jv{font-size:11vh}.cdv{font-size:5vh}.big{font-size:16px}.join .qr{width:104px}.join{gap:14px}
+.foot{padding:12px 12px 20px;min-height:100px;gap:8px}.foot .lb{width:min(15vw,72px);height:min(15vw,72px)}.foot .lb b{font-size:min(6vw,28px)}.foot .lb.idle{width:12vw;height:12vw}.foot .lb.idle b{font-size:4.6vw}}
+</style>
+</head>
+<body>
+<div class="tv"><canvas id="cv"></canvas><aside class="side" id="side" aria-live="polite"></aside><div class="foot" id="foot"></div></div>
+<div class="ctl" id="ctl"><button class="btn sm sec" id="snd">🔊 Ton an</button><button class="btn sm sec" id="fs">⛶ Vollbild</button></div>
+<script src="assets/vendor/qrcode.js"></script>
+<script src="assets/vendor/confetti.js"></script>
+<script>window.confettiLib = window.confetti;</script>
+<script src="assets/core.js?v=6"></script>
+<script src="assets/lotto.js?v=6"></script>
+<script>
+(async () => {
+  const { $, esc, rpc, qrSVG } = MA, T = MA.lotto, probe = new URLSearchParams(location.search).has('probe');
+  const url = new URL('./', location.href).href + '#/lotto', wait = ms => new Promise(s => setTimeout(s, ms));
+  let d, st, playing = false, shown = 0;
+  const logo = '<img class="logo" src="assets/img/logo-trim.png" alt="Mon\'Ami">';
+  const hint = '<div class="join"><div class="qr">' + qrSVG(url) + '</div><div class="big"><b>Kostenlos mitspielen</b><br><span class="mut">QR scannen, Zahlen tippen.<br>Ab 18 Jahren.</span></div></div>';
+  function idle() {
+    const o = d.open;
+    $('#side').innerHTML = logo + (probe ? '<span class="probe">Probelauf</span>' : '') + (o && d.enabled ? `<div class="title" style="font-size:min(6vh,4vw)">${esc(d.title)}</div><div><div class="big mut">Jackpot-Gutschein</div><div class="jv">${o.jackpot} €</div></div>
+      <div><div class="big mut">${esc(T.when(o.draw_at))}</div><div class="cdv">${T.cd(o.draw_at)}</div></div><div class="big gold">${o.tips} ${o.tips === 1 ? 'Tipp' : 'Tipps'} dabei</div>${hint}` : '<div class="big mut">Gerade läuft keine Ziehung.</div>')
+      + (probe ? '<button class="btn pri" id="go" style="align-self:center">Probeziehung starten</button>' : '');
+    $('#foot').innerHTML = d.last ? `<span class="big mut">Letzte Ziehung</span>${T.sorted(d.last.numbers).map(n => T.ball(n, 'idle')).join('')}` : '';
+    const g = $('#go'); if (g) g.onclick = trial;
+  }
+  async function run(draw, test) {
+    if (playing) return; playing = true;
+    $('#side').innerHTML = logo + (test ? '<span class="probe">Probelauf · keine echte Ziehung</span>' : '') + `<div class="title" style="font-size:min(8vh,5vw)">${test ? 'Probeziehung' : 'Ziehung Nr. ' + draw.id}</div><div class="big mut" id="say">Die Kugeln rollen …</div><div class="jv" id="now" style="font-size:min(30vh,16vw)">&nbsp;</div>`;
+    $('#foot').innerHTML = draw.numbers.map(() => '<span class="lb slot"></span>').join('');
+    await T.perform(st, draw, { onBall: (i, n) => { $('#foot').children[i].outerHTML = T.ball(n, 'pop'); $('#say').textContent = i + 1 === draw.numbers.length ? 'Die letzte Zahl' : `${i + 1}. Zahl`; $('#now').textContent = n; T.snd.ding(i); } });
+    await wait(900); $('#foot').innerHTML = T.sorted(draw.numbers).map(n => T.ball(n)).join('');
+    const w = draw.winners || {}, total = Object.values(w).reduce((a, b) => a + b, 0), jp = w[draw.k] || 0;
+    $('#side').innerHTML = logo + (test ? '<span class="probe">Probelauf · keine echte Ziehung</span><div class="title" style="font-size:min(8vh,5vw)">So sieht die Ziehung aus</div>' : `<div class="title gold" style="font-size:min(10vh,6vw)">${jp ? 'JACKPOT GEKNACKT!' : total ? `${total} ${total === 1 ? 'Gewinn' : 'Gewinne'}` : 'Jackpot nicht geknackt'}</div>
+      ${Object.keys(w).sort((a, b) => b - a).map(h => `<div class="cdv">${w[h]} × ${h} Richtige</div>`).join('')}<div class="big mut">${total ? 'Schau in deine App, ob du dabei bist.' : 'Nächster Jackpot: ' + (d.open ? d.open.jackpot + ' €' : 'bald')}</div>`) + (test ? '' : hint);
+    if (jp || test) T.bigConfetti(); else if (total) MA.confetti(); if (total || test) T.snd.win();
+    await wait(test ? 6000 : 16000); playing = false; st && st.fill(d.open?.n || draw.n); idle();
+  }
+  function trial() { T.snd.on(); const k = d.open?.k || 5, n = d.open?.n || 25, a = Array.from({ length: n }, (_, i) => i + 1).sort(() => Math.random() - .5).slice(0, k); run({ id: 0, k, n, numbers: a, winners: {} }, true); }
+  async function poll(first) {
+    try { d = T.use(await rpc('lotto_public')); } catch (e) { if (first) { $('#side').innerHTML = logo + `<div class="big mut">${esc(e.message)}</div>`; } return; }
+    const l = d.last;
+    // frisch gezogen (auch wenn der TV gerade erst geöffnet wurde) → Show
+    if (l && l.id > shown) { const fresh = !first || new Date(d.now) - new Date(l.drawn_at) < 20000; if (probe || !fresh) shown = l.id; else if (!playing) { shown = l.id; return run(l); } }
+    if (!playing) { if (st && d.open && st.count !== d.open.n) st.fill(d.open.n); idle(); }
+  }
+  $('#snd').onclick = async e => { T.snd.on(); await wait(150); if (T.snd.ready) { T.snd.ding(2); e.target.textContent = '🔊 Ton ist an'; } };
+  $('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+  let q; const wake = () => { $('#ctl').classList.remove('quiet'); clearTimeout(q); q = setTimeout(() => $('#ctl').classList.add('quiet'), 6000); }; ['pointermove', 'pointerdown', 'keydown'].forEach(x => addEventListener(x, wake)); wake();
+  try { navigator.wakeLock?.request('screen').catch(() => {}); document.addEventListener('visibilitychange', () => !document.hidden && navigator.wakeLock?.request('screen').catch(() => {})); } catch {}
+  await poll(true); st = await T.stage($('#cv'), d?.open?.n || 25); if (st) st.idle(.42);
+  setInterval(poll, 3000);
+})();
+</script>
+</body>
+</html>

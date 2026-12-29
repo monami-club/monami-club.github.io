@@ -25,6 +25,8 @@
       const now = S.me.member.points;
       if (silent && prev != null && now > prev) {
         const last = S.me.history[0];
+        // Lotto-Gewinn nicht vor der Ziehungs-Show verraten
+        if (last && last.title.startsWith('Lotto:')) return S.me;
         toast(`+${now - prev} Punkte${last ? ' · ' + last.title : ''} 🎉`, 'gold'); confetti(); vibrate([20, 40, 20]);
         const card = document.querySelector('.qr-full'); if (card) card.closest('.sheet-bg')?.click();
       }
@@ -37,7 +39,7 @@
   function logoutLocal() { S.token = null; S.me = null; localStorage.removeItem('ma_token'); localStorage.removeItem('ma_me'); }
 
   // ---------- Router ----------
-  const routes = { '/': welcome, '/join': join, '/login': login, '/start': home, '/praemien': rewards, '/menu': menu, '/profil': profile, '/verlauf': history, '/info': info };
+  const routes = { '/': welcome, '/join': join, '/login': login, '/start': home, '/praemien': rewards, '/menu': menu, '/profil': profile, '/verlauf': history, '/info': info, '/lotto': lotto };
   function go(p) { if (location.hash !== '#' + p) location.hash = p; else render(); }
   function cur() { return (location.hash.slice(1) || (S.token ? '/start' : '/')).split('?')[0]; }
   async function render() {
@@ -45,7 +47,7 @@
     let p = cur();
     const authed = !!S.token;
     if (authed && ['/', '/join', '/login'].includes(p)) p = '/start';
-    if (!authed && ['/start', '/praemien', '/profil', '/verlauf'].includes(p)) p = '/';
+    if (!authed && ['/start', '/praemien', '/profil', '/verlauf', '/lotto'].includes(p)) p = '/';
     const fn = routes[p] || (authed ? home : welcome);
     renderNav(authed ? p : null);
     window.scrollTo(0, 0);
@@ -145,7 +147,14 @@
   async function home() {
     if (!S.content) await loadContent(); else loadContent();
     if (!S.me) await loadMe(); else loadMe(true).then(() => cur() === '/start' && paintHome(false));
-    paintHome(true);
+    paintHome(true); lottoCard();
+  }
+  // ---------- Lotto ----------
+  function lottoCard() { if (S.token) MA.lotto.load(S.token).then(() => cur() === '/start' && paintLotto()).catch(() => {}); }
+  function paintLotto() { const el = $('#lotto-slot'); if (el) el.innerHTML = MA.lotto.homeCard(); }
+  function lotto() {
+    return MA.lotto.page({ app, header, token: () => S.token, isHere: () => cur() === '/lotto', refresh: () => loadMe(true),
+      openVoucher: async id => { await loadMe(true); const r = S.me.redemptions.find(x => x.id === id); r && r.status === 'open' ? showRedemption(r) : toast('Dieser Gutschein ist schon eingelöst oder abgelaufen.'); } });
   }
   function paintHome(anim) {
     if (!S.me) return;
@@ -166,6 +175,7 @@
           <div class="small mut">${L.next ? `Noch <b class="gold">${L.toNext}</b> Punkte bis ${L.next.e} ${L.next.n}` : 'Höchstes Level erreicht – du bist Legende 🖤'}</div></div>
         <button class="btn pri full" data-qr>${ICON.qr.replace('<svg', '<svg width="22" height="22" style="stroke:currentColor;fill:none;stroke-width:2"')} Meine Karte zeigen</button>
       </div>
+      <div id="lotto-slot">${MA.lotto.homeCard()}</div>
       ${set('announcement') ? `<div class="card tight row" style="margin-top:14px"><span style="font-size:20px">📣</span><span class="small">${esc(set('announcement'))}</span></div>` : ''}
       ${open.length ? `<div class="section-t"><h3>Bereit zum Einlösen</h3></div><div class="stack-s">${open.map(r => `
         <button class="card tight rw" style="width:100%;text-align:left;border-color:#4a3c22" data-red="${r.id}"><div class="em">🎟️</div>
@@ -282,12 +292,12 @@
       <div class="qr">${qrSVG(r.code)}</div><div class="code gold" style="font-size:30px">${esc(r.code)}</div>
       <p class="mut small">Zeig diesen Code an der Theke. Gültig bis ${fmtDT(r.expires_at)}.</p>
       <button class="btn sec full" data-close>Später zeigen</button>
-      <button class="btn ghost full" data-cancel>Stornieren & Punkte zurück</button></div>`, {
-      onOpen: (el, close) => el.querySelector('[data-cancel]').onclick = async () => {
+      ${r.cost > 0 ? '<button class="btn ghost full" data-cancel>Stornieren & Punkte zurück</button>' : ''}</div>`, {
+      onOpen: (el, close) => r.cost > 0 && (el.querySelector('[data-cancel]').onclick = async () => {
         if (!await confirmSheet('Prämie stornieren?', `Du bekommst ${r.cost} Punkte zurück.`, 'Stornieren', true)) return;
         try { await rpc('m_cancel_redemption', { p_token: S.token, p_id: r.id }); MA.walletSync(S.token); close(); await loadMe(); toast('Storniert – Punkte sind zurück.', 'ok'); render(); }
         catch (e) { toast(e.message, 'bad'); }
-      },
+      }),
     });
   }
 
@@ -361,6 +371,7 @@
         <div class="grow"><div style="font-weight:800;font-size:18px">${esc(m.name)}</div><div class="small mut">${esc(m.contact)}</div><div class="small mut">Mitglied seit ${fmtDate(m.created_at)}</div></div></div>
       <div class="grid2"><div class="kpi"><div class="v">${m.lifetime_points}</div><div class="l">Punkte gesamt</div></div><div class="kpi"><div class="v">${L.cur.e} ${L.cur.n}</div><div class="l">Level</div></div></div>
       <div class="list">
+        <button class="li" data-go="/lotto"><div class="ic">🎱</div><div class="grow t">Mon'Ami Lotto</div><span class="chip gold">Gratis</span></button>
         <button class="li" data-go="/verlauf"><div class="ic">🧾</div><div class="grow t">Punkte-Verlauf</div><span class="mut">›</span></button>
         <button class="li" id="inv"><div class="ic">🤝</div><div class="grow t">Freunde einladen</div><span class="chip gold">+${ruleP('referral')}</span></button>
         <button class="li" id="lv"><div class="ic">🏅</div><div class="grow t">Level & Vorteile</div><span class="mut">›</span></button>
@@ -432,7 +443,7 @@
 
   // ---------- Live-Aktualisierung ----------
   let timer;
-  function poll(ms) { clearInterval(timer); timer = setInterval(() => { if (S.token && !document.hidden) loadMe(true).then(() => { if (cur() === '/start') paintHome(false); }); }, ms); }
+  function poll(ms) { clearInterval(timer); timer = setInterval(() => { if (S.token && !document.hidden) loadMe(true).then(() => { if (cur() === '/start') { paintHome(false); lottoCard(); } }); }, ms); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token) loadMe(true).then(() => cur() === '/start' && paintHome(false)); });
   poll(15000);
   render();

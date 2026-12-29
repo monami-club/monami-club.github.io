@@ -1,6 +1,6 @@
 // Mon'Ami Club – Service Worker: App-Dateien offline, Daten immer live
-const V = 'ma-v6';
-const CORE = ['./', 'index.html', 'admin.html', 'datenschutz.html', 'assets/app.css', 'assets/core.js', 'assets/member.js', 'assets/admin.js',
+const V = 'ma-v7';
+const CORE = ['./', 'index.html', 'admin.html', 'datenschutz.html', 'assets/app.css', 'assets/core.js', 'assets/lotto.js', 'lotto-live.html', 'assets/member.js', 'assets/admin.js',
   'assets/vendor/qrcode.js', 'assets/vendor/confetti.js', 'assets/img/logo-trim.png', 'assets/img/icon-192.png',
   'assets/fonts/inter-latin-400-normal.woff2', 'assets/fonts/inter-latin-600-normal.woff2', 'assets/fonts/inter-latin-700-normal.woff2',
   'assets/fonts/inter-latin-800-normal.woff2', 'assets/fonts/bebas-neue-latin-400-normal.woff2'];

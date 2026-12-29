@@ -28,6 +28,11 @@ window.MA = (() => {
     ALREADY_SETUP: 'Es gibt schon einen Inhaber-Zugang.',
     SELF_LOCKOUT: 'Du kannst dir selbst nicht die Admin-Rechte nehmen.',
     SYSTEM_RULE: 'Diese Regel ist systemrelevant. Du kannst sie nur deaktivieren.',
+    LOTTO_CLOSED: 'Die Tippabgabe ist geschlossen. Gleich startet die nächste Runde.',
+    LOTTO_NUMBERS: 'Bitte wähle genau die angegebene Anzahl an Zahlen.',
+    LOTTO_OFF: 'Lotto ist gerade nicht aktiv.',
+    LOTTO_DONE: 'Diese Ziehung ist schon gelaufen.',
+    LOTTO_CONFIG: 'Bitte prüfe die Lotto-Angaben (Gewinne, Jackpot, Termin).',
     MEMBER_NOT_FOUND: 'Mitglied nicht gefunden.',
   };
 

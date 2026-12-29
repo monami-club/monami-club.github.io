@@ -6,13 +6,19 @@ Web-App (PWA) für die Mon'Ami Hookah · Lounge · Bar, Gütersloh. Läuft im Br
 |---|---|---|
 | Kunden-App | `index.html` | Gäste: Anmeldung, Punkte, Club-Karte (QR), Prämien, Getränkekarte, Profil |
 | Team-/Admin-App | `admin.html` | Personal: QR scannen, Punkte vergeben, Prämien einlösen, Anfragen prüfen. Admin: Übersicht, Mitglieder, Prämien, Regeln, Events, Karte, Infos, Team |
-| Datenbank | `supabase/schema.sql`, `supabase/seed.sql` | Supabase (Frankfurt), Free Tier |
+| TV-Ziehung | `lotto-live.html` | Fernseher in der Lounge: 3D-Lostrommel, startet automatisch mit der Ziehung (`?probe=1` = Probelauf) |
+| Datenbank | `supabase/schema.sql`, `supabase/seed.sql`, `supabase/lotto.sql` | Supabase (Frankfurt), Free Tier |
 
 ## Technik
 - Reines HTML/CSS/JS, keine Build-Tools. Schriften & Bibliotheken lokal (kein Google-Fonts-Tracking).
 - Supabase Postgres: alle Tabellen per RLS gesperrt, Zugriff nur über geprüfte Server-Funktionen (`m_*` Gast, `s_*` Team, `a_*` Admin). Passwörter/PINs als bcrypt-Hash, Sperre nach 5 Fehlversuchen.
 - Punkte nur für von Mon'Ami definierte Aktionen (keine Kasse, keine Umsätze). Sperrzeiten pro Regel serverseitig.
 - Empfehlung: Werber bekommt Punkte erst beim ersten bestätigten Besuch des Geworbenen.
+
+## Mon'Ami Lotto
+- Kostenlos, 1 Tipp pro Mitglied und Ziehung. Zahlen entstehen erst bei der Ziehung per Krypto-Zufall in Postgres (`_lotto_run`).
+- Automatische Ziehung läuft, sobald nach dem Termin eine App- oder TV-Seite geöffnet ist.
+- 3D-Bühne: `assets/vendor/lotto3d.js`, gebaut mit esbuild aus `src/lotto3d.js` und three.js (MIT).
 
 ## Erster Start
 1. `admin.html` öffnen → Inhaber-Zugang (Name + PIN) anlegen. Danach ist die Ersteinrichtung gesperrt.
