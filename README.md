@@ -27,3 +27,8 @@ Web-App (PWA) für die Mon'Ami Hookah · Lounge · Bar, Gütersloh. Läuft im Br
 
 ## Hinweis Free Tier
 Supabase pausiert Free-Projekte nach 7 Tagen ohne Aufrufe – bei täglicher Nutzung kein Thema.
+
+## Website (Neuauflage monami-gt.de)
+- Vorschau: `/website/` · Quelle: `website-src/`
+- Preise und Karte in `website-src/karte.py` ändern, Öffnungszeiten in `skript.js` und `build.py`, dann `python3 build.py` (braucht `pip install segno`).
+- `build.py` erzeugt die Vorschau und eine ZIP für Strato. Alte Adressen wie `shisha.html` leiten zur passenden Stelle weiter, damit gedruckte QR-Codes weiter funktionieren.
