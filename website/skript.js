@@ -12,20 +12,26 @@
     else if (h && m >= h[0] && m < h[1]) { an = true; t = [`Jetzt geöffnet bis ${uhr(h[1])}`, `Open now until ${uhr(h[1])}`]; }
     else for (let i = 0; i < 8; i++) { const n = tag(d, i); if (!n.z || (i === 0 && m >= n.z[0])) continue; const w = n.x.toLocaleDateString(EN ? 'en-GB' : 'de-DE', { weekday: 'long', timeZone: 'UTC' });
       t = i === 0 ? [`Heute ab ${uhr(n.z[0])} geöffnet`, `Opens today at ${uhr(n.z[0])}`] : i === 1 ? [`Gerade geschlossen. Morgen ab ${uhr(n.z[0])}`, `Closed now. Opens tomorrow at ${uhr(n.z[0])}`] : [`Gerade geschlossen. Wieder ${w} ab ${uhr(n.z[0])}`, `Closed now. Opens ${w} at ${uhr(n.z[0])}`]; break; }
-    if (el && t) { el.textContent = t[+EN]; el.classList.toggle('an', an); }
+    if (el && t) { el.textContent = t[+EN]; el.classList.toggle('an', an); document.documentElement.dataset.offen = +an; }
     const hh = $('#happy-jetzt'); if (hh) hh.hidden = !(d.getUTCDay() === 5 && m >= 1200 && m < 1320);
     const fe = $('#feiertag'); if (fe) fe.hidden = d > new Date(Date.UTC(2027, 0, 1));
   }
   status(); setInterval(status, 30000);
-  // Skyline: das Gebäude der sichtbaren Kategorie leuchtet
-  const bahn = $('.skyline-bahn'); if (!bahn) return;
-  const haus = [...bahn.children], teile = haus.map(a => document.getElementById(a.hash.slice(1))); let akt = -1;
-  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.documentElement, ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches; root.classList.add('js');
+  // Riesentitel: Buchstaben klappen einzeln auf
+  document.querySelectorAll('.riesig').forEach(h => { const w = h.textContent; h.setAttribute('aria-label', w); h.innerHTML = w.split(' ').map(x => `<span class="wo" aria-hidden="true">${[...x].map(c => `<i>${c === '&' ? '&amp;' : c}</i>`).join('')}</span>`).join(' '); h.querySelectorAll('i').forEach((c, i) => c.style.setProperty('--i', i)); });
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('da'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  document.querySelectorAll('.riesig, .liste li, tbody tr, .karte h3').forEach(x => io.observe(x));
+  // Dock: das Gebäude der sichtbaren Kategorie leuchtet. Galerie: Bilder drehen sich beim Scrollen durch den Raum.
+  const dock = document.querySelector('.dock'), bahn = document.querySelector('.dock-bahn'), haus = [...bahn.children], teile = haus.map(a => document.getElementById(a.hash.slice(1))), karte = $('#karte'), raum = $('.raum'), bild = [...document.querySelectorAll('.ring img')]; let akt = -1;
   function lauf() {
-    const y = bahn.getBoundingClientRect().bottom + 90; let i = 0; teile.forEach((t, k) => { if (t.getBoundingClientRect().top <= y) i = k; });
-    if (i === akt) return; akt = i; haus.forEach((a, k) => { a.classList.toggle('an', k === i); k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); });
-    bahn.scrollTo({ left: haus[i].offsetLeft - (bahn.clientWidth - haus[i].offsetWidth) / 2, behavior: ruhig ? 'auto' : 'smooth' });
+    const h = innerHeight, kr = karte.getBoundingClientRect(); dock.classList.toggle('da', kr.top < h * .6 && kr.bottom > h * .7); document.querySelector('.kopf').classList.toggle('klein', scrollY > h * .7); document.querySelector('.kopf').classList.toggle('satt', kr.top < 70 && kr.bottom > 90);
+    let i = 0; teile.forEach((t, k) => { if (t.getBoundingClientRect().top <= h * .5) i = k; });
+    if (i !== akt) { akt = i; haus.forEach((a, k) => { a.classList.toggle('an', k === i); k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }); bahn.scrollTo({ left: haus[i].offsetLeft - (bahn.clientWidth - haus[i].offsetWidth) / 2, behavior: ruhig ? 'auto' : 'smooth' }); }
+    const r = raum.getBoundingClientRect(); if (r.top < h && r.bottom > 0) { const q = Math.min(1, Math.max(0, -r.top / (r.height - h))) * (bild.length - 1); bild.forEach((b, k) => b.style.setProperty('--d', (k - q).toFixed(3))); }
   }
-  let w; addEventListener('scroll', () => { if (!w) { w = 1; requestAnimationFrame(() => { w = 0; lauf(); }); } }, { passive: true }); addEventListener('resize', lauf); lauf();
+  let w; const anstoss = () => { if (!w) { w = 1; requestAnimationFrame(() => { w = 0; lauf(); }); } }; addEventListener('scroll', anstoss, { passive: true }); addEventListener('resize', anstoss); lauf();
+  // Direktlinks (QR-Codes auf den Tischen) nach dem Laden exakt anspringen
+  if (location.hash.length > 1) { const z = () => document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' }); z(); addEventListener('load', z); document.fonts?.ready.then(z); }
   const k = $('#wlan-kopie'); if (k) k.onclick = async () => { try { await navigator.clipboard.writeText(k.dataset.wort); k.textContent = EN ? 'Copied' : 'Kopiert'; } catch { k.textContent = k.dataset.wort; } setTimeout(() => k.textContent = EN ? 'Copy password' : 'Kennwort kopieren', 2500); };
 })();

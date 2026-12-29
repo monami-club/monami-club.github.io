@@ -1,4 +1,4 @@
-import html, json, re, shutil, sys, zipfile, hashlib
+import html, json, re, shutil, subprocess, sys, zipfile, hashlib
 from pathlib import Path
 import segno
 from karte import KARTE
@@ -18,7 +18,6 @@ BAU = {  # Silhouetten auf 84x74, Boden bei y=74: Form, Fenster
  'pyramid':('M10 74 42 34l32 40z',[(40,50),(32,60),(40,60),(48,60)])}
 KURZLINK = {'shisha':'shisha','softdrinks':'softdrinks','cocktails':'cocktails','shakes':'shakes','longdrinks':'longdrinks','biere':'biere','hotdrinks':'heisses','snacks':'snacks','wlan':'wlan'}
 WLAN, WORT = 'Mon Ami Gast', 'meinfreund1'
-UMSATZ = {'de':'Alle Preise in Euro inklusive Mehrwertsteuer.','en':'All prices in euros including VAT.'}
 
 def seite(la, ziel):
     en = la == 'en'; i = int(en)
@@ -29,84 +28,76 @@ def seite(la, ziel):
         n, d, x, g, pr = a; d = x if en else d
         return f'<li><span class="name">{e(t(n))}' + (f'<span class="mass">{mass(g)}</span>' if g else '') + f'</span><span class="preis">{p(pr)}</span>' + (f'<span class="dazu">{e(d)}</span>' if d else '') + '</li>'
     liste = lambda l: '<ul class="liste">' + ''.join(map(li, l)) + '</ul>'
+    hh = lambda v: (f'Happy hour, Fridays 8 to 10 pm: {p(v)}' if en else f'Happy Hour, freitags 20 bis 22 Uhr: {p(v)}')
     def gruppe(k):
-        kopf = f'<h2>{e(k[la])}</h2>'
-        if k.get('text'): kopf += f'<p>{e(t(k["text"]))}</p>'
-        if k.get('happy'): kopf += f'<p class="hh">' + (f'Happy hour, Fridays 8 to 10 pm: {p(k["happy"])}' if en else f'Happy Hour, freitags 20 bis 22 Uhr: {p(k["happy"])}') + '</p>'
+        wort = k[la]; lang = max(map(len, wort.split(' ' if '&' not in wort else '|')))
+        neben = (f'<p>{e(t(k["text"]))}</p>' if k.get('text') else '') + (f'<p class="hh">{hh(k["happy"])}</p>' if k.get('happy') else '')
         if k.get('spalten'):
             c = f'<table><thead><tr><th scope="col"><span class="weg">{"Drink" if en else "Getränk"}</span></th><th scope="col">{k["spalten"][0]}</th><th scope="col">{t(k["spalten"][1])}</th></tr></thead><tbody>' + ''.join(f'<tr><td>{e(a[0])}</td><td>{p(a[3])}</td><td>{p(a[4])}</td></tr>' for a in k['items']) + '</tbody></table>'
         else: c = liste(k['items'])
-        if k.get('extra'): c += f'<h3 class="unter">{e(t(k["extra_titel"]))}</h3>' + liste(k['extra'])
-        return f'<section class="gruppe" id="{k["id"]}"><div class="gruppe-kopf"><div>{kopf}</div></div><div>{c}</div></section>'
+        if k.get('extra'): c += f'<h3>{e(t(k["extra_titel"]))}</h3>' + liste(k['extra'])
+        return f'<section class="gang" id="{k["id"]}"><div class="gang-buehne"><h2 class="riesig" style="--n:{lang}">{e(wort)}</h2><div class="ding" data-ding="{k["ding"]}" aria-hidden="true"></div></div><div class="gang-liste">{neben}{c}</div></section>'
     def haus(k):
         f, w = BAU[k['bau']]
         return f'<a class="haus" href="#{k["id"]}"><svg viewBox="0 0 84 74" aria-hidden="true"><path class="bau" fill-rule="evenodd" d="{f}"/>' + ''.join(f'<rect class="fenster" x="{x}" y="{y}" width="4" height="5"/>' for x, y in w) + f'</svg>{e(t(k["kurz"]))}</a>'
-    qr = segno.make(f'WIFI:T:WPA;S:{WLAN};P:{WORT};;', error='m').svg_inline(border=0, omitsize=True, dark='#14181a')
-    T = dict(de=dict(titel="Mon'Ami Gütersloh | Hookah, Lounge, Bar", besch="Mon'Ami in Gütersloh: Lounge und Bar in der Eickhoffstraße 46. Komplette Karte mit Preisen, Happy Hour am Freitag und Live-Sport.", h1='Lounge und Bar in Gütersloh, Eickhoffstraße 46', k='Karte ansehen', r='Route planen', nk='Karte', nb='Öffnungszeiten', sp='English', spz='index_en.html', zu='Zur Karte springen',
-        hh='Happy Hour am Freitag, 20 bis 22 Uhr', hj='Läuft gerade', h1a='Cocktails', h2a='Alkoholfreie Cocktails', kt='Die Karte', kp=UMSATZ['de']+' Alkohol und Shisha nur für Erwachsene.', lt='Unter der Skyline', lp='Samtsessel, tiefe Sofas und Paris an der Wand.', st='Fußball live und in HD', sx='Champions League und Bundesliga laufen bei uns auf den Bildschirmen.', cl='Champions League', bl='Bundesliga', ab='ab {} Uhr', c1='18:45', c2='15:00',
-        oz='Öffnungszeiten', a='Sonntag bis Donnerstag', b='Freitag und Samstag', z1='18 bis 1 Uhr', z2='18 bis 3 Uhr', fe='Silvester (31.12.) geschlossen. Neujahr (1.1.) ab 19 Uhr.', fi='So findest du uns', wt='WLAN für Gäste', wn='Netz', wk='Kennwort', wb='Kennwort kopieren', wq='WLAN-Code scannen', agb='AGB', im='Impressum', da='Datenschutzerklärung',
-        al=['Sofa, Shisha und Limonade vor der beleuchteten Paris-Skyline im Mon\'Ami','Sessel und Sofa unter der beleuchteten Paris-Skyline','Orangefarbene Samtsessel mit blauem Bodenlicht','Eingang des Mon\'Ami bei Nacht mit leuchtendem Schriftzug']),
-     en=dict(titel="Mon'Ami Gütersloh | Hookah, Lounge, Bar", besch="Mon'Ami in Gütersloh, Germany: lounge and bar at Eickhoffstraße 46. Full menu with prices, happy hour on Fridays and live sport.", h1='Lounge and bar in Gütersloh, Eickhoffstraße 46', k='See the menu', r='Get directions', nk='Menu', nb='Opening hours', sp='Deutsch', spz='index.html', zu='Skip to menu',
-        hh='Happy hour on Fridays, 8 to 10 pm', hj='On right now', h1a='Cocktails', h2a='Alcohol-free cocktails', kt='The menu', kp=UMSATZ['en']+' Alcohol and shisha for adults only.', lt='Under the skyline', lp='Velvet armchairs, deep sofas and Paris on the wall.', st='Football live and in HD', sx='We show the Champions League and the Bundesliga on our screens.', cl='Champions League', bl='Bundesliga', ab='from {}', c1='6:45 pm', c2='3 pm',
-        oz='Opening hours', a='Sunday to Thursday', b='Friday and Saturday', z1='6 pm to 1 am', z2='6 pm to 3 am', fe="Closed on New Year's Eve (31 Dec). Open from 7 pm on New Year's Day (1 Jan).", fi='How to find us', wt='Wi-Fi for guests', wn='Network', wk='Password', wb='Copy password', wq='Scan the Wi-Fi code', agb='Terms', im='Legal notice (German)', da='Privacy policy (German)',
-        al=["Sofa, shisha and lemonade in front of the illuminated Paris skyline at Mon'Ami",'Armchairs and sofa under the illuminated Paris skyline','Orange velvet armchairs with blue floor lighting',"The entrance of Mon'Ami at night with its glowing sign"]))[la]
+    qr = segno.make(f'WIFI:T:WPA;S:{WLAN};P:{WORT};;', error='m').svg_inline(border=0, omitsize=True, dark='#0a0c0e')
+    T = dict(de=dict(titel="Mon'Ami Gütersloh | Hookah, Lounge, Bar", besch="Mon'Ami in Gütersloh, Eickhoffstraße 46. Karte mit allen Preisen, Öffnungszeiten, Happy Hour am Freitag und Fußball live.", h1='Eickhoffstraße 46, Gütersloh', k='Zur Karte', r='Route', nk='Karte', nb='Öffnungszeiten', sp='EN', spw='English', spz='index_en.html', zu='Zur Karte springen', rein='Komm rein',
+        s1='Shisha', s1z=[('Jede Sorte','17,00'),('Mischpfeife','19,00'),("Mon'Ami Spezial",'21,00')], s2='Shisha Update', s2t='Wir füllen deine Shisha wieder auf.', s3='Cocktails', s3z=[('Mit Alkohol','8,50'),('Ohne Alkohol','7,50')], hht='Happy Hour', hhz='Freitag, 20 bis 22 Uhr', hj='Läuft gerade', kp='Alle Preise inklusive Mehrwertsteuer.',
+        lt='Der Laden', st='Fußball live', cl='Champions League', bl='Bundesliga', c1='ab 18:45 Uhr', c2='ab 15:00 Uhr', oz='Geöffnet', a='Sonntag bis Donnerstag', b='Freitag und Samstag', z1='18 bis 1 Uhr', z2='18 bis 3 Uhr', fe='31.12. geschlossen. 1.1. ab 19 Uhr.', wt='WLAN', wb='Kennwort kopieren', wq='WLAN-Code scannen', agb='AGB', im='Impressum', da='Datenschutz', dreh='Drehen',
+        al=['Sofa und Sessel unter der leuchtenden Paris-Skyline','Orangefarbene Samtsessel mit blauem Licht am Boden','Eingang bei Nacht mit leuchtendem Mon\'Ami-Schriftzug']),
+     en=dict(titel="Mon'Ami Gütersloh | Hookah, Lounge, Bar", besch="Mon'Ami in Gütersloh, Germany, Eickhoffstraße 46. Menu with all prices, opening hours, happy hour on Fridays and live football.", h1='Eickhoffstraße 46, Gütersloh', k='See the menu', r='Directions', nk='Menu', nb='Opening hours', sp='DE', spw='Deutsch', spz='index.html', zu='Skip to menu', rein='Come in',
+        s1='Shisha', s1z=[('Any flavour','17,00'),('Mixed bowl','19,00'),("Mon'Ami Special",'21,00')], s2='Shisha Update', s2t='We refill your shisha.', s3='Cocktails', s3z=[('With alcohol','8,50'),('Without alcohol','7,50')], hht='Happy hour', hhz='Friday, 8 to 10 pm', hj='On right now', kp='All prices including VAT.',
+        lt='The place', st='Live football', cl='Champions League', bl='Bundesliga', c1='from 6:45 pm', c2='from 3 pm', oz='Open', a='Sunday to Thursday', b='Friday and Saturday', z1='6 pm to 1 am', z2='6 pm to 3 am', fe='Closed on 31 Dec. Open from 7 pm on 1 Jan.', wt='Wi-Fi', wb='Copy password', wq='Scan the Wi-Fi code', agb='Terms', im='Legal notice (German)', da='Privacy (German)', dreh='Rotate',
+        al=['Sofa and armchairs under the glowing Paris skyline','Orange velvet armchairs with blue floor light',"The entrance at night with the glowing Mon'Ami sign"]))[la]
     agb = ['Laut Gesetz gilt folgendes: Siegelbruch, § 25 Abs. 1 Satz 1 TabStG. Die Kleinverpackungen dürfen nicht geöffnet und das Steuerzeichen darf nicht beschädigt werden.','Ausnahmen: Packungen, die nicht Feinschnitt oder Zigaretten enthalten, dürfen zur Kontrolle bzw. zur Verteilung kostenloser Proben geöffnet werden.','§ 25 Abs. 1 Satz TabStG: (5) Rauchtabak ist Feinschnitt, wenn mehr als 25 Prozent des Gewichts der Tabakteile weniger als 1,5 Millimeter lang oder breit.','Mit dem Betreten des Lokals und dem Bestellen einer Shisha erklären Sie sich einverstanden.'] if not en else ['According to the law, the following applies: Breach of seal, § 25 para. 1 sentence 1 TabStG. The small packages must not be opened and the tax mark must not be damaged.','Exceptions: Packs that do not contain fine cut or cigarettes may be opened for inspection or distribution of free samples.','§ 25 (1) TabStG: (5) Smoking tobacco is fine cut if more than 25 percent of the weight of the tobacco parts is less than 1.5 millimetres long or wide.','By entering the premises and ordering a shisha you agree.']
     ld = json.dumps({'@context':'https://schema.org','@type':'BarOrPub','name':"Mon'Ami",'url':'https://monami-gt.de/','image':'https://monami-gt.de/img/share.jpg','address':{'@type':'PostalAddress','streetAddress':'Eickhoffstraße 46','postalCode':'33330','addressLocality':'Gütersloh','addressCountry':'DE'},'openingHoursSpecification':[{'@type':'OpeningHoursSpecification','dayOfWeek':['Sunday','Monday','Tuesday','Wednesday','Thursday'],'opens':'18:00','closes':'01:00'},{'@type':'OpeningHoursSpecification','dayOfWeek':['Friday','Saturday'],'opens':'18:00','closes':'03:00'}],'sameAs':['https://www.instagram.com/monamiguetersloh/','https://www.facebook.com/monami.guetersloh/']}, ensure_ascii=False)
     karte_url = 'https://www.google.com/maps/dir/?api=1&amp;destination=Mon%27Ami%2C+Eickhoffstra%C3%9Fe+46%2C+33330+G%C3%BCtersloh'
-    hp = {k['id']: k.get('happy') for k in KARTE}
-    return f'''<!doctype html>
+    hp = {k['id']: k.get('happy') for k in KARTE}; zeilen = lambda z: '<dl class="zeilen">' + ''.join(f'<div><dt>{e(a)}</dt><dd>{p(b)}</dd></div>' for a, b in z) + '</dl>'
+    return f"""<!doctype html>
 <html lang="{la}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{e(T['titel'])}</title>
 <meta name="description" content="{e(T['besch'])}">
 <link rel="canonical" href="https://monami-gt.de/{'index_en.html' if en else ''}">
 <link rel="alternate" hreflang="de" href="https://monami-gt.de/"><link rel="alternate" hreflang="en" href="https://monami-gt.de/index_en.html">
 <meta property="og:title" content="{e(T['titel'])}"><meta property="og:description" content="{e(T['besch'])}"><meta property="og:image" content="https://monami-gt.de/img/share.jpg"><meta property="og:type" content="website">
-<meta name="theme-color" content="#2b3034">
+<meta name="theme-color" content="#0a0c0e">
 <link rel="icon" href="img/icon.png"><link rel="apple-touch-icon" href="img/icon.png">
-<link rel="preload" href="img/jost.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="img/lounge.webp" as="image">
+<link rel="preload" href="img/bodoni.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="img/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="stil.css?{V}">
+<script>try{{if(document.createElement('canvas').getContext('webgl2'))document.documentElement.classList.add('plan')}}catch(e){{}}</script>
 <script type="application/ld+json">{ld}</script>
 </head>
 <body>
 <a class="sprung" href="#karte">{T['zu']}</a>
-<header class="start">
-<div class="kopf"><nav class="innen" aria-label="{'Main' if en else 'Hauptmenü'}"><a href="#karte">{T['nk']}</a><a href="#besuch">{T['nb']}</a><a href="{T['spz']}" hreflang="{'de' if en else 'en'}" lang="{'de' if en else 'en'}">{T['sp']}</a></nav></div>
-<div class="start-bild"><img src="img/lounge.webp" width="1152" height="1070" alt="{e(T['al'][0])}" fetchpriority="high"></div>
-<div class="innen"><div class="start-text">
-<img class="logo" src="img/logo.webp" width="900" height="461" alt="Mon'Ami Hookah Lounge Bar">
-<h1>{T['h1']}</h1>
-<p class="offen" id="offen">{T['b']+': '+T['z2']}</p>
-<div class="knoepfe"><a class="knopf" href="#karte">{T['k']}</a><a class="knopf still" href="{karte_url}" target="_blank" rel="noopener">{T['r']}</a></div>
-</div></div>
-</header>
+<div class="poster" aria-hidden="true"></div>
+<canvas id="welt" aria-hidden="true"></canvas>
+<header class="kopf"><a class="marke" href="#start" aria-label="Mon'Ami"><img src="img/logo.webp" width="900" height="461" alt=""></a><nav aria-label="{'Main' if en else 'Hauptmenü'}"><a href="#karte">{T['nk']}</a><a href="#besuch">{T['nb']}</a><a href="{T['spz']}" hreflang="{'de' if en else 'en'}" lang="{'de' if en else 'en'}" aria-label="{T['spw']}">{T['sp']}</a></nav></header>
 <main>
-<section class="happy"><div class="innen"><h2>{T['hh']}<span id="happy-jetzt" hidden>. {T['hj']}</span></h2><ul><li>{T['h1a']} <b>{p(hp['cocktails'])}</b></li><li>{T['h2a']} <b>{p(hp['alkoholfrei'])}</b></li></ul></div></section>
-<div class="karte" id="karte">
-<div class="innen karte-kopf"><h2>{T['kt']}</h2><p class="leise" style="margin-top:10px">{T['kp']}</p></div>
-<nav class="skyline" aria-label="{'Menu sections' if en else 'Bereiche der Karte'}"><div class="skyline-bahn">{''.join(map(haus, KARTE))}</div></nav>
-<div class="innen">{''.join(map(gruppe, KARTE))}</div>
-</div>
-<section class="lounge"><div class="innen">
-<h2>{T['lt']}</h2><p class="leise" style="margin-top:12px;font-size:1.2rem">{T['lp']}</p>
-<div class="bilder"><img src="img/skyline.webp" width="810" height="1080" loading="lazy" alt="{e(T['al'][1])}"><img src="img/sessel.webp" width="810" height="825" loading="lazy" alt="{e(T['al'][2])}"><img src="img/aussen.webp" width="645" height="862" loading="lazy" alt="{e(T['al'][3])}"></div>
-<div class="sport"><div><h2>{T['st']}</h2><p class="leise" style="margin-top:12px">{T['sx']}</p></div><dl><dt>{T['cl']}</dt><dd>{T['ab'].format(T['c1'])}</dd><dt>{T['bl']}</dt><dd>{T['ab'].format(T['c2'])}</dd></dl></div>
+<section class="film" id="start"><div class="film-fest">
+<div class="szene erste" data-von="-1,.09"><img class="logo" src="img/logo.webp" width="900" height="461" alt="Mon'Ami Hookah Lounge Bar" fetchpriority="high"><h1>{T['h1']}</h1><p class="offen" id="offen">{T['b']+': '+T['z2']}</p><div class="knoepfe"><a class="knopf" href="#karte">{T['k']}</a><a class="knopf still" href="{karte_url}" target="_blank" rel="noopener">{T['r']}</a></div></div>
+<div class="szene" data-von=".25,.43"><p class="gross">{T['s1']}</p>{zeilen(T['s1z'])}</div>
+<div class="szene" data-von=".56,.69"><p class="gross">{T['s2']}</p><p class="satz">{T['s2t']}</p><p class="zahl">{p('8,00')}</p></div>
+<div class="szene" data-von=".76,.89"><p class="gross">{T['s3']}</p>{zeilen(T['s3z'])}<div class="happy"><p><b>{T['hht']}</b> <span id="happy-jetzt" hidden>{T['hj']}</span><br>{T['hhz']}</p>{zeilen([(T['s3z'][0][0], hp['cocktails']), (T['s3z'][1][0], hp['alkoholfrei'])])}</div></div>
+<div class="rein" aria-hidden="true"><span>{T['rein']}</span></div>
+<div class="blende"></div>
 </div></section>
-<section class="besuch" id="besuch"><div class="innen">
-<div class="besuch-raster">
-<div><h2>{T['oz']}</h2><table class="zeiten"><tr><th scope="row">{T['a']}</th><td>{T['z1']}</td></tr><tr><th scope="row">{T['b']}</th><td>{T['z2']}</td></tr></table><p class="hinweis" id="feiertag" hidden>{T['fe']}</p></div>
-<div><h2>{T['fi']}</h2><address>Mon'Ami<br>Eickhoffstraße 46<br>33330 Gütersloh</address><div class="wege"><a class="knopf" href="{karte_url}" target="_blank" rel="noopener">{T['r']}</a><a class="knopf still" href="https://www.instagram.com/monamiguetersloh/" target="_blank" rel="noopener">Instagram</a><a class="knopf still" href="https://www.facebook.com/monami.guetersloh/" target="_blank" rel="noopener">Facebook</a></div></div>
-</div>
-<div class="wlan" id="wlan"><div role="img" aria-label="{T['wq']}">{qr}</div><div><h3>{T['wt']}</h3><dl><dt>{T['wn']}</dt><dd>{WLAN}</dd><dt>{T['wk']}</dt><dd>{WORT}</dd></dl><button type="button" id="wlan-kopie" data-wort="{WORT}">{T['wb']}</button></div></div>
-</div></section>
+<div class="karte" id="karte">{''.join(map(gruppe, KARTE))}<p class="mwst">{T['kp']}</p></div>
+<section class="raum"><div class="raum-fest"><h2 class="riesig" style="--n:9">{T['lt']}</h2><div class="ring">{''.join(f'<img src="img/{b}.webp" width="{w}" height="{h}" loading="lazy" alt="{e(a)}">' for b, w, h, a in (('skyline',810,1080,T['al'][0]),('sessel',810,825,T['al'][1]),('aussen',645,862,T['al'][2])))}</div></div></section>
+<section class="sport"><div class="ding" data-ding="ball" aria-hidden="true"></div><div><h2 class="riesig" style="--n:8">{T['st']}</h2><dl class="zeilen"><div><dt>{T['cl']}</dt><dd>{T['c1']}</dd></div><div><dt>{T['bl']}</dt><dd>{T['c2']}</dd></div></dl></div></section>
+<section class="besuch" id="besuch"><div class="innen"><h2 class="riesig" style="--n:5">{T['oz']}</h2><div class="besuch-raster"><div><dl class="zeilen"><div><dt>{T['a']}</dt><dd>{T['z1']}</dd></div><div><dt>{T['b']}</dt><dd>{T['z2']}</dd></div></dl><p class="hinweis" id="feiertag" hidden>{T['fe']}</p></div>
+<div><address>Mon'Ami<br>Eickhoffstraße 46<br>33330 Gütersloh</address><div class="knoepfe"><a class="knopf" href="{karte_url}" target="_blank" rel="noopener">{T['r']}</a><a class="knopf still" href="https://www.instagram.com/monamiguetersloh/" target="_blank" rel="noopener">Instagram</a><a class="knopf still" href="https://www.facebook.com/monami.guetersloh/" target="_blank" rel="noopener">Facebook</a></div></div>
+<div class="wlan" id="wlan"><div role="img" aria-label="{T['wq']}">{qr}</div><div><b>{T['wt']}</b><br>{WLAN}<br><span class="wort">{WORT}</span><br><button type="button" id="wlan-kopie" data-wort="{WORT}">{T['wb']}</button></div></div></div></div></section>
 </main>
+<nav class="dock" aria-label="{'Menu sections' if en else 'Bereiche der Karte'}"><div class="dock-bahn">{''.join(map(haus, KARTE))}</div></nav>
 <footer><div class="innen"><details><summary>{T['agb']}</summary>{''.join(f'<p>{e(x)}</p>' for x in agb)}</details><nav aria-label="{'Legal' if en else 'Rechtliches'}"><a href="impressum.html">{T['im']}</a><a href="datenschutz.html">{T['da']}</a></nav></div></footer>
 <script src="skript.js?{V}" defer></script>
+<script type="module">if(document.documentElement.classList.contains('plan'))import('./szene.min.js?{V}').catch(()=>document.documentElement.classList.remove('plan'))</script>
 </body>
 </html>
-'''
+"""
 
 def text(titel, inhalt): return f'''<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{titel} | Mon'Ami Gütersloh</title><meta name="theme-color" content="#2b3034"><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="stil.css?{V}"></head>
@@ -136,10 +127,13 @@ def datenschutz(host):
 <h2>Verschlüsselung</h2><p>Die Seite wird verschlüsselt übertragen. Das erkennst du an „https“ in der Adresszeile.</p>'''
 def weiter(ziel): return f'<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Mon\'Ami</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url={ziel}"><script>location.replace({json.dumps(ziel)})</script></head><body><a href="{ziel}">Weiter zur Karte</a></body></html>'
 
-V = hashlib.md5((H/'stil.css').read_bytes() + (H/'skript.js').read_bytes()).hexdigest()[:8]
+# 3D-Szene bündeln: npm i three lenis esbuild in NODE
+NODE = Path('/tmp/v')
+shutil.copy(H/'szene.js', NODE/'szene.js'); subprocess.run(['npx','esbuild','szene.js','--bundle','--minify','--format=esm','--target=es2020','--legal-comments=eof',f'--outfile={H}/szene.min.js','--log-level=warning'], cwd=NODE, check=True)
+V = hashlib.md5(b''.join((H/f).read_bytes() for f in ('stil.css','skript.js','szene.min.js'))).hexdigest()[:8]
 def baue(out, host):
     out = Path(out); shutil.rmtree(out, ignore_errors=True); shutil.copytree(H/'img', out/'img')
-    for f in ('stil.css', 'skript.js'): shutil.copy(H/f, out/f)
+    for f in ('stil.css', 'skript.js', 'szene.min.js'): shutil.copy(H/f, out/f)
     w = lambda n, s: (out/n).write_text(s, encoding='utf-8')
     w('index.html', seite('de', host)); w('index_en.html', seite('en', host)); w('impressum.html', text('Impressum', impressum())); w('datenschutz.html', text('Datenschutz\u00aderklärung', datenschutz(host)))
     for alt, neu in KURZLINK.items(): w(f'{alt}.html', weiter(f'index.html#{neu}')); w(f'{alt}_en.html', weiter(f'index_en.html#{neu}'))

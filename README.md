@@ -31,4 +31,5 @@ Supabase pausiert Free-Projekte nach 7 Tagen ohne Aufrufe – bei täglicher Nut
 ## Website (Neuauflage monami-gt.de)
 - Vorschau: `/website/` · Quelle: `website-src/`
 - Preise und Karte in `website-src/karte.py` ändern, Öffnungszeiten in `skript.js` und `build.py`, dann `python3 build.py` (braucht `pip install segno`).
+- 3D: `website-src/szene.js` (three.js, alle Modelle selbst gebaut). `build.py` bündelt es mit esbuild; dafür einmal `npm i three lenis esbuild` in `/tmp/v` (Pfad `NODE` in `build.py`). Ohne WebGL zeigt die Seite Fotos und dieselbe Karte.
 - `build.py` erzeugt die Vorschau und eine ZIP für Strato. Alte Adressen wie `shisha.html` leiten zur passenden Stelle weiter, damit gedruckte QR-Codes weiter funktionieren.
