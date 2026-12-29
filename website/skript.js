@@ -25,7 +25,7 @@
   // Dock: das Gebäude der sichtbaren Kategorie leuchtet. Galerie: Bilder drehen sich beim Scrollen durch den Raum.
   const dock = document.querySelector('.dock'), bahn = document.querySelector('.dock-bahn'), haus = [...bahn.children], teile = haus.map(a => document.getElementById(a.hash.slice(1))), karte = $('#karte'), raum = $('.raum'), bild = [...document.querySelectorAll('.ring img')]; let akt = -1;
   function lauf() {
-    const h = innerHeight, kr = karte.getBoundingClientRect(); dock.classList.toggle('da', kr.top < h * .6 && kr.bottom > h * .7); document.querySelector('.kopf').classList.toggle('klein', scrollY > h * .7); document.querySelector('.kopf').classList.toggle('satt', kr.top < 70 && kr.bottom > 90);
+    const h = innerHeight, kr = karte.getBoundingClientRect(); dock.classList.toggle('da', kr.top < h * .6 && kr.bottom > h * .7); document.querySelector('.kopf').classList.toggle('klein', scrollY > h * .7); document.querySelector('.kopf').classList.toggle('satt', (kr.top < 70 && kr.bottom > 90) || document.querySelector('.besuch h2').getBoundingClientRect().top < 74);
     let i = 0; teile.forEach((t, k) => { if (t.getBoundingClientRect().top <= h * .5) i = k; });
     if (i !== akt) { akt = i; haus.forEach((a, k) => { a.classList.toggle('an', k === i); k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }); bahn.scrollTo({ left: haus[i].offsetLeft - (bahn.clientWidth - haus[i].offsetWidth) / 2, behavior: ruhig ? 'auto' : 'smooth' }); }
     const r = raum.getBoundingClientRect(); if (r.top < h && r.bottom > 0) { const q = Math.min(1, Math.max(0, -r.top / (r.height - h))) * (bild.length - 1); bild.forEach((b, k) => b.style.setProperty('--d', (k - q).toFixed(3))); }

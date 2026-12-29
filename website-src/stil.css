@@ -108,6 +108,11 @@ td{padding:14px 0;border-bottom:1px solid var(--linie)}td+td{padding-left:20px;w
 .sport{display:grid;grid-template-columns:1fr 1fr;gap:0 5vw;align-items:center;min-height:var(--h);padding:60px max(24px,calc(50vw - 680px))}
 .sport .ding{height:min(70vh,620px)}.sport>div:last-child{position:relative;z-index:2}
 
+.stimme{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;padding:90px max(24px,calc(50vw - 620px)) 40px}
+.stimme .ding{width:min(100%,900px);height:min(30vh,230px)}.stimme .riesig{margin-top:18px}.stimme .knopf{margin-top:28px}
+.kanaele{align-self:stretch;display:grid;grid-template-columns:repeat(3,1fr);margin-top:90px;border-top:1px solid rgba(201,241,244,.22)}
+.kanaele a{display:flex;flex-direction:column;gap:2px;padding:26px 0;text-decoration:none;transition:color .2s}.kanaele a+a{border-left:1px solid rgba(201,241,244,.22)}.kanaele a:hover{color:var(--licht)}
+.kanaele b{font-weight:500;font-size:clamp(1.3rem,2vw,1.7rem)}.kanaele span{color:var(--leise)}
 .besuch{position:relative;z-index:2;min-height:150vh;display:flex;align-items:flex-end;padding:60vh 0 70px;background:linear-gradient(transparent 38%,rgba(10,12,14,.88) 66%)}
 .besuch .riesig{font-size:min(11rem,21vw)}
 .besuch-raster{display:grid;grid-template-columns:1.3fr 1.3fr auto;gap:40px 64px;align-items:start;margin-top:10px}
@@ -138,6 +143,8 @@ summary{cursor:pointer;padding:6px 0}details p{max-width:70ch;margin:10px 0}
  .haus{flex-basis:78px}.haus svg{height:40px}
  .raum{height:260vh}.ring img{--s:1;height:min(66vh,112vw)}.raum .riesig{font-size:21vw;top:13%}
  .sport{display:block;padding:40px 24px 80px}.sport .ding{height:88vw}
+ .stimme{padding:70px 24px 20px}.stimme .ding{height:27vw}.stimme .knopf{align-self:stretch}.kanaele{grid-template-columns:1fr;margin-top:56px}.kanaele a{flex-direction:row;justify-content:space-between;align-items:baseline;padding:17px 0;border-bottom:1px solid rgba(201,241,244,.22)}.kanaele a+a{border-left:0}
+ footer nav{flex-wrap:wrap;gap:6px 24px}
  .besuch-raster{grid-template-columns:1fr;gap:20px}.besuch address{margin-top:16px}.besuch{padding-bottom:50px}.wlan{margin-top:14px}
 }
 .text{padding:40px 0 80px;max-width:74ch}.text .logo{width:230px;height:auto;margin:0 0 44px -3px}
