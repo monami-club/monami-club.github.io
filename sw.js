@@ -1,5 +1,5 @@
 // Mon'Ami Club – Service Worker: App-Dateien offline, Daten immer live
-const V = 'ma-v8';
+const V = 'ma-v9';
 const CORE = ['./', 'index.html', 'admin.html', 'datenschutz.html', 'assets/app.css', 'assets/core.js', 'assets/malen.js', 'assets/rad.js', 'assets/member.js', 'assets/admin.js',
   'assets/vendor/qrcode.js', 'assets/vendor/confetti.js', 'assets/img/logo.webp', 'assets/img/d/skyline.webp', 'assets/img/icon-192.png',
   'assets/fonts/jost.woff2', 'assets/fonts/bodoni.woff2'];
