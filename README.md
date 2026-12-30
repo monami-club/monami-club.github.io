@@ -6,19 +6,24 @@ Web-App (PWA) für die Mon'Ami Hookah · Lounge · Bar, Gütersloh. Läuft im Br
 |---|---|---|
 | Kunden-App | `index.html` | Gäste: Anmeldung, Punkte, Club-Karte (QR), Prämien, Getränkekarte, Profil |
 | Team-/Admin-App | `admin.html` | Personal: QR scannen, Punkte vergeben, Prämien einlösen, Anfragen prüfen. Admin: Übersicht, Mitglieder, Prämien, Regeln, Events, Karte, Infos, Team |
-| TV-Ziehung | `lotto-live.html` | Fernseher in der Lounge: 3D-Lostrommel, startet automatisch mit der Ziehung (`?probe=1` = Probelauf) |
-| Datenbank | `supabase/schema.sql`, `supabase/seed.sql`, `supabase/lotto.sql` | Supabase (Frankfurt), Free Tier |
+| Datenbank | `supabase/schema.sql`, `supabase/seed.sql`, `supabase/lotto.sql`, `supabase/gluecksrad.sql`, `supabase/karte.sql` (in dieser Reihenfolge) | Supabase (Frankfurt), Free Tier |
 
 ## Technik
-- Reines HTML/CSS/JS, keine Build-Tools. Schriften & Bibliotheken lokal (kein Google-Fonts-Tracking).
+- Reines HTML/CSS/JS, nur die 3D-Bühne wird gebündelt. Schriften & Bibliotheken lokal (kein Google-Fonts-Tracking).
 - Supabase Postgres: alle Tabellen per RLS gesperrt, Zugriff nur über geprüfte Server-Funktionen (`m_*` Gast, `s_*` Team, `a_*` Admin). Passwörter/PINs als bcrypt-Hash, Sperre nach 5 Fehlversuchen.
 - Punkte nur für von Mon'Ami definierte Aktionen (keine Kasse, keine Umsätze). Sperrzeiten pro Regel serverseitig.
 - Empfehlung: Werber bekommt Punkte erst beim ersten bestätigten Besuch des Geworbenen.
 
-## Mon'Ami Lotto
-- Kostenlos, 1 Tipp pro Mitglied und Ziehung. Zahlen entstehen erst bei der Ziehung per Krypto-Zufall in Postgres (`_lotto_run`).
-- Automatische Ziehung läuft, sobald nach dem Termin eine App- oder TV-Seite geöffnet ist.
-- 3D-Bühne: `assets/vendor/lotto3d.js`, gebaut mit esbuild aus `src/lotto3d.js` und three.js (MIT).
+## Glücksrad
+- Kostenlos, ein Dreh pro Mitglied und Woche (einstellbar). Den Gewinn bestimmt Postgres per Krypto-Zufall (`m_wheel_spin`), das Rad zeigt ihn nur an.
+- Gewinne und Chancen: Team-App, Verwalten, Glücksrad. Tabak/Shisha (§ 20b TabakerzG) und Geld lehnt der Server ab.
+- Das frühere Lotto ist abgeschaltet, seine Tabellen bleiben für offene Gutscheine erhalten.
+
+## Design und 3D
+- `assets/app.css` Design-System, `assets/malen.js` Clubkarte und Rad als Zeichnung, `assets/rad.js` Glücksrad.
+- 3D-Bühne: `app-src/` + `website-src/modelle.js` -> `assets/vendor/buehne.js` (three.js, GSAP). Bauen: `python3 app-src/bauen.py`, mit `bilder` auch die Standbilder in `assets/img/d/`.
+- Emojis in der Verwaltung wählen das 3D-Bild (Zuordnung `BILD` in `assets/core.js`). Ohne WebGL zeigt die App gezeichnete Karte, Rad und Bilder.
+- Bei Änderungen `?v=` in den HTML-Dateien, in `core.js` und `V` in `sw.js` erhöhen.
 
 ## Erster Start
 1. `admin.html` öffnen → Inhaber-Zugang (Name + PIN) anlegen. Danach ist die Ersteinrichtung gesperrt.

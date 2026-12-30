@@ -133,7 +133,7 @@ def weiter(ziel): return f'<!doctype html><html lang="de"><head><meta charset="u
 
 # 3D-Szene bündeln: npm i three lenis esbuild in NODE
 NODE = Path('/tmp/v')
-shutil.copy(H/'szene.js', NODE/'szene.js'); subprocess.run(['npx','esbuild','szene.js','--bundle','--minify','--format=esm','--target=es2020','--legal-comments=eof',f'--outfile={H}/szene.min.js','--log-level=warning'], cwd=NODE, check=True)
+[shutil.copy(H/f, NODE/f) for f in ('szene.js','modelle.js')]; subprocess.run(['npx','esbuild','szene.js','--bundle','--minify','--format=esm','--target=es2020','--legal-comments=eof',f'--outfile={H}/szene.min.js','--log-level=warning'], cwd=NODE, check=True)
 V = hashlib.md5(b''.join((H/f).read_bytes() for f in ('stil.css','skript.js','szene.min.js'))).hexdigest()[:8]
 def baue(out, host):
     out = Path(out); shutil.rmtree(out, ignore_errors=True); shutil.copytree(H/'img', out/'img')
