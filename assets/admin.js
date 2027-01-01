@@ -88,7 +88,7 @@
     if (localStorage.getItem('ma_cam_ok')) startCam();
   }
   async function startCam() {
-    if (!window.Html5Qrcode) return toast('Scanner lädt noch – kurz warten.', 'bad');
+    if (!window.Html5Qrcode) { try { await MA.nachladen('assets/vendor/html5-qrcode.min.js'); } catch { return toast('Scanner konnte nicht laden. Bitte Verbindung prüfen.', 'bad'); } if (!$('#reader')) return; }
     $('#reader').innerHTML = '';
     scanner = new Html5Qrcode('reader', { verbose: false });
     try {

@@ -27,7 +27,7 @@ MA.malen = (() => {
     await schriften(); const l = await holLogo(), h = cv(H, W), x = h.getContext('2d'); // hochkant zeichnen
     const g = x.createLinearGradient(0, 0, 0, W); g.addColorStop(0, '#171c20'); g.addColorStop(1, '#0b0d0f'); x.fillStyle = g; x.fillRect(0, 0, H, W);
     if (l) x.drawImage(l, H / 2 - 230, 92, 460, 460 * l.height / l.width);
-    const q = qrcode(0, 'M'); q.addData(code); q.make(); const n = q.getModuleCount(), P = 880, z = Math.floor((P - 120) / n), px = (H - z * n) / 2, py = 420 + (P - z * n) / 2;
+    const q = qrcode(0, 'M'); q.addData(code); q.make(); const n = q.getModuleCount(), P = 880, z = Math.floor((P - 120) / n), px = Math.round((H - z * n) / 2), py = Math.round(420 + (P - z * n) / 2);
     x.fillStyle = '#fff'; x.beginPath(); x.roundRect((H - P) / 2, 420, P, P, 64); x.fill(); x.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(px + k * z, py + r * z, z, z);
     x.fillStyle = '#f3dbab'; x.textAlign = 'center'; x.font = '500 112px Jost'; try { x.letterSpacing = '14px'; } catch {} x.fillText(code, H / 2 + 7, 1486);
     const c = cv(W, H), y = c.getContext('2d'); y.translate(0, H); y.rotate(-Math.PI / 2); y.drawImage(h, 0, 0); return c;

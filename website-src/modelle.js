@@ -1,5 +1,6 @@
 // Mon'Ami – gemeinsame 3D-Modelle für Website und Club-App. Alles im Code modelliert, keine fremden Modelle.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const V2 = THREE.Vector2, V3 = THREE.Vector3, TAU = Math.PI * 2;
 // additiv, ohne den Alphakanal der durchsichtigen Leinwand anzufassen
 const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
@@ -17,13 +18,15 @@ function studio() {
   const s = new THREE.Scene(), box = (c, k, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: '#0b0d0f', side: 1 })));
   box('#ffe2b0', 9, 1.6, 9, -7, 2, 4); box('#ffffff', 11, .7, 8, 7, 3, 3); box('#9fe9ff', 7, 9, .8, 0, 4, -8); box('#ffb066', 5, 3, 3, 3, 9, 2); box('#ff6a1e', 2.4, 4, 3, -6, -3, -4); box('#3347ff', 3, 6, 1.2, 4, -5, 5); box('#ffffff', 5, .35, 7, -2.6, 2, 8);
-  const p = new THREE.PMREMGenerator(gl), t = p.fromScene(s, .015).texture; p.dispose(); return t;
+  const p = new THREE.PMREMGenerator(gl), t = p.fromScene(s, .015, .1, 100, { size: HANDY ? 128 : 256 }).texture; p.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return t;
 }
 const ENV = studio();
 
 // ---------- Baukasten ----------
-const lathe = (p, n = 72) => new THREE.LatheGeometry(p.map(a => new V2(Math.max(a[0], .0001), a[1])), n);
-const kurve = (p, n = 60) => new THREE.SplineCurve(p.map(a => new V2(...a))).getPoints(n).map(v => [v.x, v.y]);
+// auf dem Handy genügen weniger Stützpunkte, der Unterschied ist bei der Größe nicht zu sehen
+const FEIN = HANDY ? .66 : 1, fein = (n, min) => Math.max(min, Math.round(n * FEIN));
+const lathe = (p, n = 72) => new THREE.LatheGeometry(p.map(a => new V2(Math.max(a[0], .0001), a[1])), n > 40 ? fein(n, 40) : n);
+const kurve = (p, n = 60) => new THREE.SplineCurve(p.map(a => new V2(...a))).getPoints(n > 20 ? fein(n, 20) : n).map(v => [v.x, v.y]);
 const M = (g, m, x = 0, y = 0, z = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); return k; };
 const G = (...k) => { const g = new THREE.Group(); g.add(...k.filter(Boolean)); return g; };
 const std = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .5, ...o });
@@ -32,8 +35,8 @@ const keramik = std('#2a211d', { roughness: .55, clearcoat: .5 });
 // Glas: nur Spiegelung + Randlicht, additiv – funktioniert auch über der durchsichtigen Seite
 function glas(tint = '#dff6ff', kraft = 1, flach = false) {
   const m = new THREE.MeshPhysicalMaterial({ color: '#000', roughness: .03, metalness: 0, ior: 1.6, envMapIntensity: 1.7 * kraft, ...ADD, side: THREE.DoubleSide, flatShading: flach, specularIntensity: 1 });
-  m.onBeforeCompile = s => { s.uniforms.uT = { value: new THREE.Color(tint) }; s.fragmentShader = 'uniform vec3 uT;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `float fr = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.6); outgoingLight = outgoingLight * uT + uT * fr * ${(.34 * kraft).toFixed(3)};\n#include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => tint + kraft + flach; return m;
+  m.onBeforeCompile = s => { s.uniforms.uT = { value: new THREE.Color(tint) }; s.uniforms.uK = { value: .34 * kraft }; s.fragmentShader = 'uniform vec3 uT; uniform float uK;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `float fr = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.6); outgoingLight = outgoingLight * uT + uT * fr * uK;\n#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'glas'; return m; // ein Programm für alle Gläser, Farbe und Stärke kommen als Werte
 }
 const GL = glas();
 // Flüssigkeit: Farbverlauf von unten nach oben, leuchtet zum Rand hin durch
@@ -43,7 +46,7 @@ function saft(farben, y0, y1, o = {}) {
     s.vertexShader = 'varying float vH;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;');
     s.fragmentShader = 'varying float vH; uniform vec3 a,b,c; uniform vec2 r;\n' + s.fragmentShader.replace('#include <color_fragment>', 'float hh = clamp((vH-r.x)/(r.y-r.x),0.,1.); vec3 fl = hh<.5 ? mix(a,b,smoothstep(0.,1.,hh*2.)) : mix(b,c,smoothstep(0.,1.,hh*2.-1.)); diffuseColor.rgb *= fl;')
       .replace('#include <opaque_fragment>', 'float kante = pow(1. - abs(dot(normalize(vViewPosition), normal)), 1.5); outgoingLight += fl * (.2 + .5 * kante);\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = () => farben.join() + y0 + y1; return m;
+  m.customProgramCacheKey = () => 'saft'; m.userData.hoehe = true; return m;
 }
 const eisM = std('#eaf7ff', { roughness: .08, transparent: true, opacity: .42, envMapIntensity: 1.8, clearcoat: 1 });
 function rbox(w, h, d, r = .06, n = 3) { const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.absarc(x, y, r, 0, Math.PI / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI); s.absarc(-x, -y, r, Math.PI, 1.5 * Math.PI); s.absarc(x, -y, r, 1.5 * Math.PI, TAU);
@@ -72,13 +75,13 @@ function shisha(fein = true) {
   const kg = kristall.toNonIndexed(); kg.computeVertexNormals();
   const wasser = M(lathe(kurve([[.01, .05], [.4, .06], [.5, .14], [.53, .28], [.49, .47], [.37, .66], [.0, .67]], 40), 48), saft(['#071820', '#256477', '#bfe9f2'], 0, .72, { roughness: .05 }));
   g.add(wasser, M(kg, glas('#e4f6ff', 1.35, true)));
-  const perlen = new THREE.InstancedMesh(new THREE.SphereGeometry(.018, 10, 8), std('#dff8ff', { roughness: .05, emissive: '#7fd6e6', emissiveIntensity: .7 }), 34); g.add(perlen); g.userData.perlen = perlen;
+  const perlen = new THREE.InstancedMesh(new THREE.SphereGeometry(.018, 7, 5), std('#dff8ff', { roughness: .05, emissive: '#7fd6e6', emissiveIntensity: .7 }), 34); g.add(perlen); g.userData.perlen = perlen;
   const tauch = M(new THREE.CylinderGeometry(.03, .03, 1, 12), gold, 0, .72, 0); g.add(tauch);
   // Goldsäule
   g.add(M(lathe([[.0, 1.14], [.235, 1.14], [.255, 1.17], [.25, 1.22], [.2, 1.25], [.15, 1.3], [.13, 1.36], [.19, 1.41], [.2, 1.45], [.17, 1.49], [.1, 1.54], [.085, 1.62], [.1, 1.7], [.15, 1.75], [.155, 1.78]], n), gold));
   const blau = std('#123cff', { roughness: .06, clearcoat: 1, emissive: '#0b2bff', emissiveIntensity: 1.15, envMapIntensity: 1.6 }); g.userData.blau = blau;
   g.add(M(lathe(kurve([[.15, 1.78], [.215, 1.84], [.225, 1.93], [.215, 2.02], [.15, 2.08]], 24), n), blau));
-  for (let i = 0; i < 12; i++) { const a = i * TAU / 12, k = M(new THREE.OctahedronGeometry(.034), glas('#ffffff', 2.2, true), Math.cos(a) * .232, 1.93, Math.sin(a) * .232); k.scale.y = 1.7; g.add(k); }
+  const stein = glas('#ffffff', 2.2, true), steinG = new THREE.OctahedronGeometry(.034); for (let i = 0; i < 12; i++) { const a = i * TAU / 12, k = M(steinG, stein, Math.cos(a) * .232, 1.93, Math.sin(a) * .232); k.scale.y = 1.7; g.add(k); }
   g.add(M(lathe([[.155, 2.08], [.16, 2.11], [.1, 2.16], [.08, 2.24], [.075, 2.4], [.11, 2.46], [.115, 2.5], [.075, 2.55], [.065, 2.7], [.1, 2.78], [.13, 2.82], [.06, 2.85]], n), gold));
   // Teller mit Rand, Kopf, Aufsatz
   g.add(M(lathe([[.0, 2.8], [.2, 2.8], [.42, 2.79], [.56, 2.82], [.6, 2.865], [.585, 2.88], [.54, 2.845], [.4, 2.815], [.1, 2.82]], n), gold));
@@ -99,11 +102,11 @@ function shisha(fein = true) {
   g.add(M(new THREE.TubeGeometry(rohr, fein ? 110 : 60, .042, 12), std('#16181b', { roughness: .62, sheen: 1, sheenColor: new THREE.Color('#5a6b86'), sheenRoughness: .4 })));
   const an = M(new THREE.CylinderGeometry(.05, .07, .16, 20), gold, .2, 1.43, 0); an.rotation.z = -1.35; const griff = M(lathe(kurve([[.045, 0], [.06, .1], [.045, .3], [.055, .48], [.03, .7], [.022, .8]], 30), 24), gold, .07, .075, 1.12); griff.rotation.z = Math.PI / 2 + .02; griff.rotation.y = .1; g.add(an, griff);
   g.userData.tick = t => { kohle.uniforms.t.value = t; const m = o.matrix; for (let i = 0; i < 34; i++) { const l = (t * (.22 + (i % 5) * .05) + i * .37) % 1, a = i * 2.4 + t * .4; o.position.set(Math.cos(a) * .07 * (1 + l * 2.2), .12 + l * .53, Math.sin(a) * .07 * (1 + l * 2.2)); o.scale.setScalar((.5 + (i % 4) * .28) * Math.min(1, l * 6) * (l > .96 ? 0 : 1)); o.rotation.set(0, 0, 0); o.updateMatrix(); perlen.setMatrixAt(i, m); } o.scale.setScalar(1); perlen.instanceMatrix.needsUpdate = true; };
-  g.userData.tick(0); return g;
+  g.userData.tick(0); return backe(g);
 }
 
 // ---------- Rauch: ein Shader-Vorhang ----------
-const RAUSCH = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}`;
+const RAUSCH = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<${HANDY ? 3 : 4};i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}`;
 function rauch(b, h, farbe = '#cfe6ee', kraft = .5) {
   const m = new THREE.ShaderMaterial({ ...ADD, side: 2, uniforms: { t: { value: 0 }, f: { value: new THREE.Color(farbe) }, k: { value: kraft } }, vertexShader: 'varying vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec2 u; uniform float t,k; uniform vec3 f; ${RAUSCH}
@@ -111,7 +114,7 @@ function rauch(b, h, farbe = '#cfe6ee', kraft = .5) {
       d*=.45+.9*fbm(vec2(x*5.+3.,y*4.-s*2.4)); d*=smoothstep(0.,.03,y)*pow(1.-y,1.25); gl_FragColor=vec4(f*d*k,1.); }` });
   const k = M(new THREE.PlaneGeometry(b, h), m, 0, h / 2, 0); k.userData.tick = t => m.uniforms.t.value = t; k.renderOrder = 9; return k;
 }
-const schein = (farbe, r, k = 1) => { const t = bild(128, 128, x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.42)'); g.addColorStop(.6, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: new THREE.Color(farbe).multiplyScalar(k), ...ADD })); s.scale.setScalar(r); s.renderOrder = 8; return s; };
+let fleck; const schein = (farbe, r, k = 1) => { const t = fleck ||= bild(128, 128, x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.42)'); g.addColorStop(.6, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: new THREE.Color(farbe).multiplyScalar(k), ...ADD })); s.scale.setScalar(r); s.renderOrder = 8; return s; };
 
 // ---------- Getränke ----------
 const BAR = {
@@ -139,6 +142,35 @@ const BAR = {
     const g = new THREE.IcosahedronGeometry(1, HANDY ? 40 : 64), a = g.attributes.position, c = new Float32Array(a.count * 3), v = new V3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).normalize(); let e = -2, z = -2, sw = false; for (const n of p) { const d = v.dot(n) - .021; if (d > e) { z = e; e = d; sw = true; } else if (d > z) z = d; } for (const n of q) { const d = v.dot(n); if (d > e) { z = e; e = d; sw = false; } else if (d > z) z = d; } const naht = glatt(0, .022, e - z), k = sw ? .025 : .86; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k * (.35 + .65 * naht); v.multiplyScalar(1 - .028 * (1 - naht)); a.setXYZ(i, v.x, v.y, v.z); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = std('#fff', { vertexColors: true, roughness: .34, clearcoat: .7, clearcoatRoughness: .25 }); let k; try { g.deleteAttribute('uv'); } catch {} g.computeVertexNormals(); k = M(g, m, 0, 1.05, 0); return Object.assign(G(k), { userData: { h: 2.1, dreh: 2 } }); },
 };
 
+// ---------- Backen: gleiche, unbewegte Teile zu einem Netz verschmelzen ----------
+// Aus 20 bis 60 Zeichenaufrufen pro Objekt werden so 5 bis 10.
+const matKey = m => { if (m.userData.hoehe || m.isShaderMaterial || m.isMeshBasicMaterial) return m.uuid; if (m.map || m.bumpMap || m.roughnessMap || m.emissiveMap || m.customProgramCacheKey() === 'glas') return m.uuid;
+  return [m.type, m.color.getHex(), m.roughness, m.metalness, m.emissive.getHex(), m.emissiveIntensity, m.clearcoat, m.clearcoatRoughness, m.sheen, m.sheenColor?.getHex(), m.sheenRoughness, m.envMapIntensity, m.side, m.flatShading, m.transparent, m.opacity, m.blending].join(); };
+function teil(g, von, n) { const i = g.index, r = new THREE.BufferGeometry(), idx = new Uint32Array(n); for (let k = 0; k < n; k++) idx[k] = i ? i.getX(von + k) : von + k; for (const a of ['position', 'normal', 'uv']) if (g.attributes[a]) r.setAttribute(a, g.attributes[a].clone()); r.setIndex(new THREE.BufferAttribute(idx, 1)); return r; }
+function backe(w) {
+  w.updateMatrixWorld(true); const inv = w.matrixWorld.clone().invert(), toepfe = new Map(), weg = [];
+  const lauf = o => { for (const k of o.children) { if (k.userData.tick || k.userData.frei) continue; if (k.isMesh && !k.isInstancedMesh) { const ms = Array.isArray(k.material) ? k.geometry.groups.map(g => [k.material[g.materialIndex], g.start, g.count]) : [[k.material, 0, k.geometry.index ? k.geometry.index.count : k.geometry.attributes.position.count]];
+        for (const [m, von, n] of ms) { const key = matKey(m) + '|' + k.renderOrder; if (!toepfe.has(key)) toepfe.set(key, { m, ro: k.renderOrder, t: [] }); toepfe.get(key).t.push([k, von, n]); } } if (!k.isMesh || k.children.length) lauf(k); } };
+  lauf(w);
+  for (const { m, ro, t } of toepfe.values()) { const viel = Array.isArray(t[0][0].material); if (t.length < 2 && !viel || m.userData.hoehe) continue; const mitUV = !!(m.map || m.bumpMap || m.emissiveMap);
+    const gs = t.map(([k, von, n]) => { const g = teil(k.geometry, von, n); if (!mitUV) g.deleteAttribute('uv'); else if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g.applyMatrix4(inv.clone().multiply(k.matrixWorld)); });
+    const g = mergeGeometries(gs); if (!g) continue; const n = new THREE.Mesh(g, m); n.renderOrder = ro; weg.push([n, t]); }
+  for (const [n, t] of weg) { t.forEach(([k]) => k.parent?.remove(k)); w.add(n); }
+  const leer = o => { for (const k of [...o.children]) { leer(k); if (k.isGroup && !k.children.length) o.remove(k); } }; leer(w); return w;
+}
+const ruhig = o => { o.traverse(k => { if (k !== o && !k.userData.tick) { k.updateMatrix(); k.matrixAutoUpdate = false; } }); return o; };
+for (const k in BAR) if (k !== 'sterne') { const f = BAR[k]; BAR[k] = () => backe(f()); }
+
+// ---------- Bildrate halten: Auflösung folgt der gemessenen Zeit pro Bild ----------
+// Ziel sind 60 Bilder pro Sekunde oder mehr. Begrenzt das Gerät selbst (Stromsparmodus: 30), wird nicht sinnlos unschärfer gerechnet.
+function takt(max, min, setze) {
+  let d = max, n = 0, gut = 0, decke = max, vorher = 0, fest = false; const z = [];
+  return { get dpr() { return d; }, neu() { z.length = 0; n = -12; }, bild(ms) {
+    if (window.MONAMI_FEST || fest || ms > 250 || n++ < 0) return; z.push(ms); if (z.length < 45) return; const s = z.slice().sort((a, b) => a - b), q = s[33]; z.length = 0;
+    if (q > 20.5) { gut = 0; vorher ||= q; if (d <= min) { if (q > vorher * .93) { fest = true; d = Math.max(min, max * .85); setze(d); } return; } { decke = Math.max(min, d * .94); d = Math.max(min, d * .84); n = -12; setze(d); } }
+    else { vorher = 0; if (++gut > 45) { gut = 0; decke = Math.min(max, decke * 1.12); } if (q < 17.6 && d < decke - .04 && gut > 5) { gut = 0; d = Math.min(decke, d * 1.08); n = -12; setze(d); } } } };
+}
+
 // ---------- Skyline der Lounge-Wand mit Lichtschein ----------
 function skyline() {
   // echte Wand-Skyline, vom Foto abgenommen (Koordinaten im Bildraster 1588 x 468)
@@ -153,4 +185,4 @@ function skyline() {
   const bb = 5.2 * 2048 / 1612, bh = bb * 1000 / 2048; const halo = new THREE.MeshBasicMaterial({ map: hell, color: '#8fe6f2', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); const hm = M(new THREE.PlaneGeometry(bb, bh), halo, (1024 - 1024) / 2048 * bb, (260 + 462 / 1588 * 1612 - 500) / 1000 * bh, -.1); sky.add(hm); return { sky, halo };
 }
 
-export { THREE, $$, V2, V3, TAU, ADD, klemm, glatt, misch, RUHE, HANDY, leinwand, gl, studio, ENV, lathe, kurve, M, G, std, gold, goldmatt, stahl, keramik, glas, GL, saft, eisM, rbox, eis, wuerfel, bild, scheibe, halm, blatt, minze, kreis, gefaess, shisha, RAUSCH, rauch, schein, BAR, skyline };
+export { THREE, $$, V2, V3, TAU, ADD, klemm, glatt, misch, RUHE, HANDY, leinwand, gl, studio, ENV, lathe, kurve, M, G, std, gold, goldmatt, stahl, keramik, glas, GL, saft, eisM, rbox, eis, wuerfel, bild, scheibe, halm, blatt, minze, kreis, gefaess, shisha, RAUSCH, rauch, schein, BAR, skyline, backe, ruhig, takt };

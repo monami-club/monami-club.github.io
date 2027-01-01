@@ -1,5 +1,5 @@
 // Mon'Ami Club – zusätzliche 3D-Modelle der App (Prämien, Punkte, Gutscheine)
-import { THREE, V2, V3, TAU, ADD, klemm, HANDY, lathe, kurve, M, G, std, gold, goldmatt, glas, GL, saft, rbox, bild, gefaess, kreis, rauch, schein, shisha, BAR, wuerfel, halm, skyline } from './modelle.js';
+import { THREE, V2, V3, TAU, ADD, klemm, HANDY, lathe, kurve, M, G, std, gold, goldmatt, glas, GL, saft, rbox, bild, gefaess, kreis, rauch, schein, shisha, BAR, wuerfel, halm, skyline, backe } from './modelle.js';
 
 const goldhell = std('#eebc62', { metalness: .78, roughness: .3, envMapIntensity: 1.5, emissive: '#a86414', emissiveIntensity: .42 });
 const mit = (g, u) => Object.assign(g, { userData: u });
@@ -54,3 +54,4 @@ export const APP = {
   geschenk: () => { const b = std('#f3dbab', { metalness: .9, roughness: .25 }), g = G(M(rbox(1.7, 1.25, 1.7, .05), samt, 0, .63, 0), M(rbox(1.84, .36, 1.84, .05), samt, 0, 1.4, 0), M(new THREE.BoxGeometry(.3, 1.28, 1.72), b, 0, .63, 0), M(new THREE.BoxGeometry(1.72, 1.28, .3), b, 0, .63, 0), M(new THREE.BoxGeometry(.32, .38, 1.87), b, 0, 1.4, 0), M(new THREE.BoxGeometry(1.87, .38, .32), b, 0, 1.4, 0)); for (const s of [-1, 1]) { const c = new THREE.CatmullRomCurve3([[0, 0, 0], [.35 * s, .5, .05], [.72 * s, .48, 0], [.62 * s, .12, -.03], [0, 0, 0]].map(v => new V3(...v))), t = M(new THREE.TubeGeometry(c, 50, .075, 10), b, 0, 1.62, 0); t.scale.z = 1.9; g.add(t); } return mit(g, { h: 2.15, breit: 2.6 }); },
   abend: () => { const k = G(setz(BAR.cocktail(), -.75, 0, .25, .86), setz(BAR.cocktail(), .8, 0, .1, .86, 0, 1.4), setz(BAR.snacks(), 0, 0, 1.05, .62)); return mit(k, { h: 2.8, breit: 3.3 }); },
 };
+for (const k in APP) if (k !== 'skyline') { const f = APP[k]; APP[k] = () => backe(f()); }

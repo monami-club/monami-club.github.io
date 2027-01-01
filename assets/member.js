@@ -1,6 +1,6 @@
 /* Mon'Ami Club – Kunden-App */
 (() => {
-  const { rpc, $, $$, esc, toast, sheet, confirmSheet, busy, qrSVG, countUp, fmtDate, fmtDT, ago, levelInfo, confetti, vibrate, ICON, bild, art, buehne } = MA;
+  const { rpc, $, $$, esc, toast, sheet, confirmSheet, busy, qrSVG, countUp, fmtDate, fmtDT, ago, levelInfo, confetti, vibrate, ICON, bild, art, buehne, waerme } = MA;
   const app = $('#app'), nav = $('#nav');
   const S = {
     token: localStorage.getItem('ma_token'),
@@ -40,7 +40,7 @@
 
   // ---------- Router ----------
   let H3 = null, lauf = 0; // aktive 3D-Bühne der Seite
-  const stell = (el, a, o) => { const n = lauf; buehne(el, a, o).then(h => { if (!h) return; if (n !== lauf) return h.weg(); H3 = h; o?.da?.(h); }); };
+  const stell = (el, a, o) => { const n = lauf; buehne(el, a, o).then(h => { if (!h) return; if (n !== lauf) return h.weg(); H3 = h; o?.da?.(h); if (S.content?.menu) waerme([S.content.menu.find(c => c.id === S.menuCat) || S.content.menu[0]].filter(Boolean).map(c => art(c.emoji, c.title)).concat('stern', 'geschenk')); }); };
   const routes = { '/': welcome, '/join': join, '/login': login, '/start': home, '/praemien': rewards, '/menu': menu, '/profil': profile, '/verlauf': history, '/info': info, '/gluecksrad': gluecksrad };
   function go(p) { if (location.hash !== '#' + p) location.hash = p; else render(); }
   function cur() { return (location.hash.slice(1) || (S.token ? '/start' : '/')).split('?')[0]; }
@@ -333,20 +333,23 @@
       <section class="sp-b"><h1 class="t1" id="spt" aria-live="polite"></h1><div class="sp-3d" id="sp3"></div><button class="icon-btn sp-l" aria-label="Vorige Kategorie">${ICON.back}</button><button class="icon-btn sp-r" aria-label="Nächste Kategorie">${ICON.next}</button></section>
       <section class="sp-r2"><div class="sp-leiste"><div class="reiter" id="cats" role="tablist">${cats.map(c => `<button role="tab" data-c="${c.id}">${esc(c.title)}</button>`).join('')}</div><button class="icon-btn" id="sq" aria-label="Suchen">${ICON.search}</button></div>
         <div class="sp-such" hidden><input class="inp" id="q" type="search" enterkeyhint="search" placeholder="Zum Beispiel Mojito oder Toast" aria-label="Karte durchsuchen"></div><div id="items"></div>
+        <button class="sp-weiter" id="wt"><span>Weiter zu</span><b></b></button>
         <p class="klein">Alle Preise in Euro inklusive Mehrwertsteuer. Ausschank und Shisha nur ab 18.</p></section></div>`;
     const el = $('#sp3'), box = $('#items'); let h = null, akt = null;
     const pos = i => { const d = i.price.match(/^\s*([\d.,]+)\s*€\s*\/\s*([\d.,]+)\s*€\s*$/), g = (i.size || '').split('/').map(x => x.trim()); return `<li><span><b>${esc(i.name)}</b>${i.description ? `<small>${esc(i.description.replace(/,(?=\S)/g, ', '))}</small>` : ''}</span><span class="pr">${d ? `<em>${d[1]} €<small>${esc(g[0] || '4 cl')}</small></em><em>${d[2]} €<small>${esc(g[1] || 'Flasche')}</small></em>` : `<em>${esc(i.price)}${i.size ? `<small>${esc(i.size)}</small>` : ''}</em>`}</span></li>`; };
     const block = (c, t) => `<div class="sp-g">${t ? `<h2 class="t2">${esc(c.title)}</h2>` : ''}${c.note ? `<p class="lead">${esc(c.note)}</p>` : ''}<ul class="pos">${c.items.map(pos).join('')}</ul></div>`;
     function wahl(id, erst) {
-      const c = cats.find(x => x.id === id); if (!c || (akt === id && !erst)) return; akt = S.menuCat = id; $('#spt').textContent = c.title; { const w = c.title.split(' '); $('#spt').style.setProperty('--n', Math.max(...w.map(x => x.length), w.length > 1 ? 12 : 9)); } box.innerHTML = block(c); box.classList.remove('neu'); void box.offsetWidth; box.classList.add('neu');
+      const c = cats.find(x => x.id === id); if (!c || (akt === id && !erst)) return; akt = S.menuCat = id; $('#spt').textContent = c.title; { const w = c.title.split(' '); $('#spt').style.setProperty('--n', Math.max(...w.map(x => x.length), w.length > 1 ? 12 : 9)); } box.innerHTML = block(c); { const w = cats[(cats.indexOf(c) + 1) % cats.length]; $('#wt').lastElementChild.textContent = w.title; $('#wt').hidden = cats.length < 2; } box.classList.remove('neu'); void box.offsetWidth; box.classList.add('neu');
       $$('#cats button').forEach(b => { const an = b.dataset.c === id; b.classList.toggle('on', an); b.setAttribute('aria-selected', an); if (an) { const l = b.parentElement; l.scrollTo({ left: b.offsetLeft - l.clientWidth / 2 + b.offsetWidth / 2, behavior: erst ? 'auto' : 'smooth' }); } });
-      const a = art(c.emoji, c.title) || 'cocktail'; el.innerHTML = bild(c.emoji, c.title); h?.weg(); h = null; buehne(el, a, { rand: .14, start: .4 }).then(x => { if (!x) return; if (n !== lauf || akt !== id) return x.weg(); h = H3 = x; });
+      const a = art(c.emoji, c.title) || 'cocktail'; el.innerHTML = bild(c.emoji, c.title); h?.weg(); h = null; buehne(el, a, { rand: .14, start: .4 }).then(x => { if (!x) return; if (n !== lauf || akt !== id) return x.weg(); h = H3 = x; const i = cats.indexOf(c); waerme(cats.map((_, k) => cats[(i + (k % 2 ? (k + 1) / 2 : -k / 2) + cats.length) % cats.length]).map(y => art(y.emoji, y.title)).filter(Boolean)); });
       if (!erst) { const s = $('.speise').getBoundingClientRect().top + scrollY - 90; if (scrollY > s) scrollTo({ top: s, behavior: 'smooth' }); }
     }
     const schritt = d => { const i = cats.findIndex(c => c.id === akt); wahl(cats[(i + d + cats.length) % cats.length].id); };
-    $('.sp-l').onclick = () => schritt(-1); $('.sp-r').onclick = () => schritt(1);
+    $('.sp-l').onclick = () => schritt(-1); $('.sp-r').onclick = $('#wt').onclick = () => schritt(1);
+    // Liste wischen wechselt die Kategorie
+    { let a = null; const r = $('.sp-r2'); r.addEventListener('touchstart', e => { a = such || e.touches.length > 1 || e.target.closest('.reiter') ? null : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true }); r.addEventListener('touchend', e => { if (!a) return; const t = e.changedTouches[0], x = t.clientX - a[0], y = t.clientY - a[1]; a = null; if (Math.abs(x) > 70 && Math.abs(x) > Math.abs(y) * 2.2) schritt(x < 0 ? 1 : -1); }, { passive: true }); }
     $$('#cats button').forEach(b => b.onclick = () => { if (such) $('#sq').click(); wahl(b.dataset.c); });
-    $('#sq').onclick = () => { such = !such; const w = $('.sp-such'), q = $('#q'); w.hidden = !such; $('#sq').innerHTML = such ? ICON.close : ICON.search; $('#sq').setAttribute('aria-label', such ? 'Suche schließen' : 'Suchen'); if (such) q.focus(); else { q.value = ''; box.innerHTML = block(cats.find(c => c.id === akt)); } };
+    $('#sq').onclick = () => { such = !such; const w = $('.sp-such'), q = $('#q'); w.hidden = !such; $('#wt').hidden = such; $('#sq').innerHTML = such ? ICON.close : ICON.search; $('#sq').setAttribute('aria-label', such ? 'Suche schließen' : 'Suchen'); if (such) q.focus(); else { q.value = ''; box.innerHTML = block(cats.find(c => c.id === akt)); } };
     $('#q').oninput = e => { const q = e.target.value.trim().toLowerCase(); if (!q) return box.innerHTML = block(cats.find(c => c.id === akt)); const l = cats.map(c => ({ ...c, note: '', items: c.items.filter(i => (i.name + ' ' + i.description).toLowerCase().includes(q)) })).filter(c => c.items.length); box.innerHTML = l.map(c => block(c, true)).join('') || '<div class="leer"><p>Dazu steht nichts auf der Karte. Frag uns einfach.</p></div>'; };
     if (cats.length) wahl(S.menuCat, true);
   }

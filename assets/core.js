@@ -152,9 +152,12 @@ window.MA = (() => {
     return { i, cur, next, pct, toNext: next ? next.min - lp : 0 };
   }
 
-  function confetti() {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.confettiLib) return;
-    window.confettiLib({ particleCount: 110, spread: 75, origin: { y: .35 }, colors: ['#f3dbab', '#c9f1f4', '#c75a1d', '#ffffff'], zIndex: 200, disableForReducedMotion: true });
+  /** Lädt ein Zusatzskript erst, wenn es gebraucht wird. */
+  const geladen = {}; const nachladen = src => geladen[src] ||= new Promise((ja, nein) => { const s = document.createElement('script'); s.src = src; s.onload = ja; s.onerror = () => { delete geladen[src]; nein(new Error('Laden fehlgeschlagen')); }; document.head.append(s); });
+  async function confetti() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try { await nachladen('assets/vendor/confetti.js'); } catch { return; }
+    window.confetti({ particleCount: 110, spread: 75, origin: { y: .35 }, colors: ['#f3dbab', '#c9f1f4', '#c75a1d', '#ffffff'], zIndex: 200, disableForReducedMotion: true });
   }
   function vibrate(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
 
@@ -179,8 +182,11 @@ window.MA = (() => {
 
   // ---- 3D-Bühne, wird erst bei Bedarf geladen ----
   let bm; const kann3d = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
-  const lade3d = () => bm ||= kann3d ? import('./vendor/buehne.js?v=9').catch(() => null) : Promise.resolve(null);
+  const lade3d = () => bm ||= kann3d ? import('./vendor/buehne.js?v=10').catch(() => null) : Promise.resolve(null);
   async function buehne(el, a, o = {}) { const m = await lade3d(); if (!m || !el.isConnected) return null; try { return m.zeige(el, a, o); } catch (e) { console.warn(e); return null; } }
 
-  return { CFG, closeSheets, rpc, wallet, walletSync, OS, errText, $, $$, esc, toast, sheet, confirmSheet, busy, qrSVG, countUp, fmtDate, fmtDT, ago, LEVELS, levelInfo, confetti, vibrate, ICON, art, bild, buehne, lade3d, kann3d };
+  /** Modelle für die nächsten Seiten in ruhigen Momenten vorbereiten. */
+  const waerme = arten => { if (bm) bm.then(m => m?.waerme(arten)); };
+
+  return { CFG, closeSheets, rpc, wallet, walletSync, OS, errText, $, $$, esc, toast, sheet, confirmSheet, busy, qrSVG, countUp, fmtDate, fmtDT, ago, LEVELS, levelInfo, confetti, vibrate, ICON, art, bild, buehne, lade3d, kann3d, nachladen, waerme };
 })();
