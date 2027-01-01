@@ -182,7 +182,7 @@ window.MA = (() => {
 
   // ---- 3D-Bühne, wird erst bei Bedarf geladen ----
   let bm; const kann3d = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
-  const lade3d = () => bm ||= kann3d ? import('./vendor/buehne.js?v=10').catch(() => null) : Promise.resolve(null);
+  const lade3d = () => bm ||= kann3d ? import('./vendor/buehne.js?v=11').catch(() => null) : Promise.resolve(null);
   async function buehne(el, a, o = {}) { const m = await lade3d(); if (!m || !el.isConnected) return null; try { return m.zeige(el, a, o); } catch (e) { console.warn(e); return null; } }
 
   /** Modelle für die nächsten Seiten in ruhigen Momenten vorbereiten. */

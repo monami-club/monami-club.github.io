@@ -1,5 +1,5 @@
 // Mon'Ami Club – Service Worker: App startet sofort, Updates kommen trotzdem an, Kundendaten bleiben immer live
-const V = 'ma-v10', N = '?v=10';
+const V = 'ma-v11', N = '?v=11';
 const CORE = ['./', 'admin.html', 'datenschutz.html', ...['app.css', 'core.js', 'malen.js', 'rad.js', 'member.js', 'vendor/buehne.js'].map(x => 'assets/' + x + N),
   'assets/vendor/qrcode.js', 'assets/img/logo.webp', 'assets/img/d/skyline.webp', 'assets/img/icon-192.png', 'assets/fonts/jost.woff2', 'assets/fonts/bodoni.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(x => new Request(x, { cache: 'reload' })))).then(() => self.skipWaiting())); });

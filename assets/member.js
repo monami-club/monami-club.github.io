@@ -14,7 +14,11 @@
 
   // ---------- Daten ----------
   async function loadContent() {
-    try { S.content = await rpc('public_content'); localStorage.setItem('ma_content', JSON.stringify(S.content)); } catch (e) { if (!S.content) throw e; }
+    try {
+      const alt = S.content && JSON.stringify(S.content), c = await rpc('public_content'), neu = JSON.stringify(c); S.content = c; localStorage.setItem('ma_content', neu);
+      // Preise oder Texte haben sich geändert, seit der Gast zuletzt hier war: offene Seite sofort neu zeichnen
+      if (alt && alt !== neu && ['/menu', '/info', '/start', '/praemien'].includes(cur()) && !document.querySelector('.sheet-bg, .zeig')) { const y = scrollY; await render(); window.scrollTo(0, y); }
+    } catch (e) { if (!S.content) throw e; }
   }
   async function loadMe(silent) {
     if (!S.token) return null;
@@ -258,7 +262,7 @@
 
   // ---------- Prämien: Vitrine ----------
   async function rewards() {
-    if (!S.content) await loadContent();
+    if (!S.content) await loadContent(); else loadContent();
     if (!S.me) await loadMe();
     const m = S.me.member, L = levelInfo(m.lifetime_points), lv = L.i, st = r => lv < r.min_level ? 2 : m.points >= r.cost ? 0 : 1;
     const liste = [...S.content.rewards].sort((a, b) => st(a) - st(b) || a.cost - b.cost), frei = liste.filter(r => !st(r)).length;
@@ -403,7 +407,7 @@
   }
 
   async function info() {
-    if (!S.content) await loadContent();
+    if (!S.content) await loadContent(); else loadContent();
     const tel = set('phone'), web = (set('website') || 'https://monami-gt.de').replace(/\/$/, '');
     app.innerHTML = header('', S.token ? '/start' : '/') + `<div class="view schmal ort"><img class="ort-sky" src="assets/img/d/skyline.webp" width="960" height="420" alt=""><h1 class="t1">Eickhoffstraße 46</h1><p class="lead">33330 Gütersloh</p>
       <div class="reihe"><a class="btn pri" href="${esc(set('maps_url'))}" target="_blank" rel="noopener">${ICON.pin}Route</a>${tel ? `<a class="btn sec" href="tel:${esc(tel.replace(/[^+\d]/g, ''))}">${ICON.phone}Anrufen</a>` : ''}</div>
