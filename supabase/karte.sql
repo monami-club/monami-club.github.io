@@ -177,3 +177,6 @@ update public.point_rules set description='Eine Woche vor oder nach deinem Gebur
 update public.point_rules set description='Komm in einer Woche mit mindestens drei Freunden' where key='challenge';
 update public.point_rules set description='Dein Freund meldet sich mit deinem Code an und kommt vorbei' where key='referral';
 update public.settings set value='Neu im Club: Einmal pro Woche hast du einen freien Dreh am Glücksrad.' where key='announcement' and value like 'Willkommen im Mon%';
+
+-- Keine Punkte für Google-Bewertungen: Google verbietet belohnte Bewertungen. Der Button unter Öffnungszeiten bleibt.
+update public.point_rules set active = false where key = 'review';
